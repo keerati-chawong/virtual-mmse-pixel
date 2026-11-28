@@ -38,7 +38,7 @@ var post: ShaderMaterial
 func _ready() -> void:
 	clip_contents = true
 	container = SubViewportContainer.new()
-	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	container.stretch = true
 	container.stretch_shrink = SHRINK
 	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -91,11 +91,11 @@ func _ready() -> void:
 	world.add_child(cam)
 
 	overlay = Control.new()
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
 	hud = Control.new()
-	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hud)
 	_build_tags()
@@ -398,7 +398,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			player.walk_to(fl.position)
 			_click_fx(fl.position)
 		get_viewport().set_input_as_handled()
-	elif e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]:
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER] \
+			and Time.get_ticks_msec() - dlg.closed_ms > 350:
 		if near_id != "":
 			_use(near_id)
 			get_viewport().set_input_as_handled()
@@ -582,11 +583,11 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	lock()
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(back)
 	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = width

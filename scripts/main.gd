@@ -26,14 +26,14 @@ func _ready() -> void:
 	G.main = self
 	var bg := ColorRect.new()
 	bg.color = Color("1d2236")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	content = Control.new()
-	content.set_anchors_preset(Control.PRESET_FULL_RECT)
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(content)
 	fader = ColorRect.new()
 	fader.color = Color("10121c")
-	fader.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fader.modulate.a = 0.0
 	add_child(fader)
@@ -54,6 +54,11 @@ func _ready() -> void:
 						print("BAD ", d + f)
 		print("CHECK DONE")
 		get_tree().quit()
+		return
+	if args.has("--keytest"):
+		var kt = load("res://tools/keytest.gd").new()
+		add_child(kt)
+		kt.run.call_deferred(self)
 		return
 	if args.has("--shots"):
 		_show("title", {})
@@ -92,7 +97,7 @@ func _show(screen: String, args: Dictionary) -> void:
 	if current:
 		current.queue_free()
 	var s: Control = load(SCREENS[screen]).new()
-	s.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if s.has_method("setup"):
 		s.setup(args)
 	current = s

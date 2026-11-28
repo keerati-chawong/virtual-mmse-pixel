@@ -17,10 +17,11 @@ var arrow: Label
 var _typing := false
 var _tw: Tween
 var _waiting_choice := false
+var closed_ms := -10000      # เวลาที่ปิดกล่องล่าสุด (กันกดปุ่มรัวแล้วไปใช้ของในฉากต่อ)
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	box = UI.frame("dialog", 18)
@@ -69,10 +70,22 @@ func _ready() -> void:
 func _layout() -> void:
 	if box == null:
 		return
-	var w := minf(size.x - 40, 1040)
+	# ถ้ายังไม่รู้ขนาดตัวเอง (เพิ่งสร้าง) ใช้ขนาดหน้าจอแทน กันกล่องไปอยู่นอกจอ
+	var area := size if size.x > 100 and size.y > 100 else get_viewport_rect().size
+	var w := minf(area.x - 40, 1040)
 	box.custom_minimum_size.x = w
+	# ล็อกความกว้างข้อความไว้ กันตัดบรรทัดแคบ ๆ จนกล่องสูงเกินจอ
+	text.custom_minimum_size.x = maxf(240.0, w - (170.0 if face_frame.visible else 50.0))
+	choices.custom_minimum_size.x = text.custom_minimum_size.x
 	box.reset_size()
-	box.position = Vector2((size.x - box.size.x) * 0.5, size.y - box.size.y - 18)
+	box.position = Vector2((area.x - box.size.x) * 0.5, area.y - box.size.y - 18)
+	if box.size.y > area.y * 0.6:
+		_relayout_again.call_deferred()
+
+
+func _relayout_again() -> void:
+	box.reset_size()
+	box.position.y = (size.y if size.y > 100 else get_viewport_rect().size.y) - box.size.y - 18
 
 
 func is_open() -> bool:
@@ -129,6 +142,7 @@ func choose(who: String, msg: String, options: Array, look: Dictionary = {}, exp
 
 func close() -> void:
 	visible = false
+	closed_ms = Time.get_ticks_msec()
 	UI.clear(choices)
 
 
@@ -146,11 +160,11 @@ func _input(e: InputEvent) -> void:
 	if not visible:
 		return
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
+		if e.physical_keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
 			_click()
 			get_viewport().set_input_as_handled()
-		elif _waiting_choice and e.keycode >= KEY_1 and e.keycode <= KEY_9:
-			var i: int = e.keycode - KEY_1
+		elif _waiting_choice and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_9:
+			var i: int = e.physical_keycode - KEY_1
 			if i < choices.get_child_count():
 				if _typing:
 					_done_typing()

@@ -29,7 +29,8 @@
 |---|---|
 | W A S D / ลูกศร | เดิน |
 | คลิกซ้าย | คลิกพื้น = เดินไปตรงนั้น · คลิกสิ่งของ = เดินไปแล้วใช้งาน |
-| E / Space / Enter | ใช้ของที่อยู่ใกล้ · ข้ามบทสนทนา |
+| E / Enter | ใช้ของที่อยู่ใกล้ · ข้ามบทสนทนา |
+| Space | ข้ามบทสนทนา |
 | 1–9 | เลือกตัวเลือกในบทสนทนา |
 
 ## โครงสร้างโค้ด
@@ -49,6 +50,7 @@
 | `scripts/screens/grill.gd` | มินิเกมย่างหมูกะทะ |
 | `scripts/screens/title.gd` · `dayend.gd` | หน้าแรก · สรุปวัน |
 | `scripts/dialog.gd` · `hud.gd` · `ui.gd` · `px.gd` · `sfx.gd` | กล่องบทสนทนา · แถบเควส/เวลา · ธีม UI · ตัวช่วยวาด pixel · เสียง 8-bit |
+| `tools/keytest.gd` | ทดสอบปุ่ม WASD/Space อัตโนมัติ: `Godot --path . -- --keytest` |
 | `tools/shots.gd` | เล่นอัตโนมัติทั้งวัน + ถ่ายภาพหน้าจอ: `Godot --path . -- --shots <dir> [--route grill\|grab\|market] [--place hospital\|community\|faculty]` |
 
 ## จุดที่รอทำต่อ (placeholder)

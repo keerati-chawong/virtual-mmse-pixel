@@ -316,10 +316,10 @@ func _finish() -> void:
 	v.add_child(UI.rich("[b]%s[/b]  [color=#e0577a]พลังใจ +%d[/color]" % [msg, 15 if win else 10], 19))
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.06, 0.04, 0.5)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 620
