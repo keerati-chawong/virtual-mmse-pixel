@@ -1,18 +1,28 @@
 extends Node
-## เล่นอัตโนมัติทั้งรอบ + ถ่ายภาพหน้าจอ (ใช้ตรวจงาน): godot --path . -- --shots <dir> [--s2]
+## เล่นอัตโนมัติทั้งวัน + ถ่ายภาพหน้าจอ (ใช้ตรวจงาน)
+## godot --path . -- --shots <dir> [--route grill|grab|market] [--place hospital|community|faculty]
 
 var main: Node
 var dir := ""
 var n := 0
+var route := "grill"
+var place := "hospital"
 
 
 func run(m: Node, d: String) -> void:
 	main = m
 	dir = d
+	var args := OS.get_cmdline_user_args()
+	if args.has("--route"):
+		route = args[args.find("--route") + 1]
+	if args.has("--place"):
+		place = args[args.find("--place") + 1]
 	DirAccess.make_dir_recursive_absolute(dir)
 	S.enabled = false
-	Engine.time_scale = 3.0
-	await _go()
+	G.reset_all()
+	await wait(0.6)
+	await shot("title")
+	await flow()
 	print("SHOTS DONE ", n)
 	get_tree().quit()
 
@@ -35,123 +45,218 @@ func cur() -> Node:
 	return main.current
 
 
-func until(cond: Callable, timeout: float = 30.0) -> void:
+func until(cond: Callable, timeout: float = 20.0, what: String = "") -> void:
 	var t := 0.0
 	while not cond.call() and t < timeout:
 		await get_tree().process_frame
 		t += get_process_delta_time()
 	if t >= timeout:
-		push_error("timeout on " + main.current_name)
+		print("TIMEOUT waiting for ", what, " on ", main.current_name)
 
 
-func _go() -> void:
-	await wait(1.0)
-	await shot("title")
-	G.register("demo.shots@example.com", "123456", "123456")
-	G.login("demo.shots@example.com", "123456")
-	G.scenario_key = "s2" if OS.get_cmdline_user_args().has("--s2") else "s1"
-	G.goto("lobby")
-	await wait(0.6)
-	await shot("lobby")
-	G.setup = {"ans": {"edu": "yes", "blind": "no", "deaf": "no", "dep": "no", "pedu": "primary"},
-		"kit": {"form": true, "a4": true, "watch": true, "card": true, "penta": true, "x_pen": true}}
-	G.goto("brief", {"mode": "new"})
-	await wait(0.6)
-	await shot("brief_chart")
-	cur()._next()
+func dlg() -> Dialog:
+	return cur().get("dlg")
+
+
+## กดข้ามบทสนทนาจนกว่าจะเจอตัวเลือกหรือปิด
+func skip(max_n: int = 12) -> void:
+	for i in max_n:
+		var d := dlg()
+		if d == null or not d.visible or d._waiting_choice:
+			return
+		d._click()
+		await wait(0.03)
+		d._click()
+		await wait(0.12)
+
+
+func pick(i: int) -> void:
+	await until(func(): return dlg() != null and dlg().visible and dlg()._waiting_choice, 10, "choice")
 	await wait(0.3)
-	await shot("brief_table")
-	cur()._next()
-	await wait(1.3)
-	await shot("walk_in")
-	await until(func(): return main.current_name == "time")
-	await wait(1.4)
-	await shot("time_intro")
-	var t: Node = cur()
-	await until(func(): return t.dlg_choices.visible)
+	dlg()._picked.emit(i)
 	await wait(0.2)
-	await shot("time_menu")
-	for item in D.ITEMS:
-		t._ask(0, item.id)
-		if item.id == "date":
-			await wait(0.8)
-			await shot("time_answer")
-		await until(func(): return t.pad_actions.get_child_count() > 0)
-		if item.id == "date":
-			await wait(0.4)
-			await shot("time_score")
-		t._score(1)
-		await wait(0.5)
-	t._finish()
-	var taken := {}
-	while true:
-		await wait(0.3)
-		var nm: String = main.current_name
-		if nm == "walk":
-			if not taken.has("walk_out"):
-				await wait(1.0)
-				await shot("walk_out")
-				taken.walk_out = true
-			await until(func(): return main.current_name == "brief")
-			await wait(0.4)
-			await shot("brief_resume")
-			G.setup.kit.pencil = true
-			G.setup.kit.erase("x_pen")
-			cur()._next()
-			await until(func(): return main.current_name != "brief" and main.current_name != "walk", 30)
-			continue
-		if nm == "part":
-			var p: Node = cur()
-			await until(func(): return p.dlg_choices.visible)
-			if not taken.has(p.id + "_menu") and p.id == "place":
-				await shot("part_place_menu")
-			p._pick(0)
-			p._play()
-			await wait(1.6)
-			await shot("part_" + p.id + "_play")
-			await until(func():
-				if p.id == "calc" and p.dlg_choices.visible and p.phase == "playing":
-					p._choice_btns[0].pressed.emit()
-				return p.phase == "score", 60)
-			await wait(0.5)
-			main.close_pop()
-			for k in p.rows_state:
-				p.rows_state[k].on = randf() < 0.7
-				p._row_style(k)
-			if p.id in ["place", "calc", "draw"]:
-				await shot("part_" + p.id + "_score")
-			taken[p.id] = true
-			p._save()
-			await wait(0.5)
-			p._finish()
-			continue
-		if nm == "cmd":
-			var c: Node = cur()
-			for i in c.items.size():
-				await until(func(): return c.dlg_choices.visible)
-				c._pick(0, c.items[i].id)
-				c._play()
-				await wait(1.8)
-				await shot("cmd_" + c.items[i].id + "_play")
-				await until(func(): return c.phase == "score", 60)
-				c.rows_state.values()[0].on = true
-				c._save()
-				await wait(0.5)
-				if i == c.items.size() - 1:
-					c._finish()
-				else:
-					c._set_item(i + 1)
-			continue
-		if nm == "interpret":
-			await wait(0.4)
-			await shot("interpret")
-			var ip: Node = cur()
-			ip.cut = "primary"
-			ip.verdict = "normal"
-			ip._confirm()
-			await wait(2.0)
-			await shot("result")
-			return
-		if nm == "result":
-			await shot("result")
-			return
+
+
+func screen_is(nm: String) -> void:
+	await until(func(): return main.current_name == nm and main.fader.modulate.a < 0.05, 25, nm)
+	await wait(0.3)
+
+
+func flow() -> void:
+	G.goto("dorm", {"mode": "morning"})
+	await screen_is("dorm")
+	await wait(1.6)
+	await shot("dorm_wake")
+	await skip()
+	await wait(0.4)
+	await shot("dorm_room")
+	var dm = cur()
+	dm.player.global_position = Vector3(-0.4, 0, -1.3)
+	dm.player.face("up")
+	await wait(0.4)
+	await shot("dorm_near_calendar")
+	dm._show_calendar()
+	await wait(0.5)
+	await shot("calendar")
+	dm._pop_closed.emit(0)
+	await wait(0.3)
+	dm.player.global_position = Vector3(-2.6, 0, -1.4)
+	dm.on_item("pillow")
+	await wait(0.5)
+	await shot("pillow")
+	await skip()
+	dm.on_item("bath")
+	await wait(1.0)
+	await shot("shower")
+	await until(func(): return dm.get_children().any(func(c): return c is Wardrobe) or (dlg().visible), 10, "after shower")
+	await skip()
+	await until(func(): return dm.get_children().any(func(c): return c is Wardrobe), 10, "wardrobe")
+	await wait(0.4)
+	var w: Wardrobe
+	for c in dm.get_children():
+		if c is Wardrobe:
+			w = c
+	await shot("wardrobe_default")
+	w.look.hair = "pony"; w.look.hair_c = 3; w.look.eyes = 3; w.look.skin = 2
+	w.look.outfit = "nurse" if place != "faculty" else "student"
+	w.dir_i = 1
+	w._rebuild()
+	await wait(0.2)
+	await shot("wardrobe_custom")
+	w._finish()
+	await wait(0.4)
+	await skip()
+	await wait(0.4)
+	await shot("dressed")
+	dm.player.global_position = Vector3(3.3, 0, 0.95)
+	await wait(0.3)
+	dm.on_item("door")
+	await wait(0.6)
+	await shot("destinations")
+	dm._dest.emit(place)
+	await wait(0.4)
+	for i in 3:
+		await skip()
+		if dlg().visible and dlg()._waiting_choice:
+			dlg()._picked.emit(1)
+			await wait(0.3)
+	await screen_is("travel")
+	await wait(1.8)
+	await shot("travel_" + place)
+	await screen_is("outside")
+	await wait(1.4)
+	await shot("arrive_" + place)
+	await skip()
+	await wait(0.5)
+	await shot("work_card")
+	cur()._pop_closed.emit(1)
+	await wait(1.6)
+	await shot("timelapse")
+	await until(func(): return dlg().visible, 10, "evening line")
+	await wait(0.3)
+	await skip()
+	await until(func(): return dlg().visible, 10, "friends")
+	await wait(0.5)
+	await shot("friends_arrive")
+	await skip()
+	await wait(0.3)
+	await shot("evening_choice")
+	var opt: int = {"grill": 0, "grab": 1, "market": 2}[route]
+	dlg()._picked.emit(opt)
+	await wait(0.3)
+	await skip()
+	await screen_is("travel")
+	await wait(1.5)
+	await shot("travel_evening")
+	match route:
+		"grill": await _grill()
+		"grab": await _grab()
+		"market": await _market()
+
+
+func _grill() -> void:
+	await screen_is("grill")
+	var g = cur()
+	await wait(0.5)
+	await shot("grill_intro")
+	await skip()
+	await until(func(): return g.running, 10, "grill start")
+	for p in [Vector2(150, 96), Vector2(170, 112), Vector2(160, 90)]:
+		g._place(0, p)
+	await wait(2.6)
+	for s in g.slices:
+		if s.owner == 0:
+			g._flip(s)
+	await wait(1.8)
+	await shot("grill_play")
+	await wait(1.5)
+	await shot("grill_play2")
+	g.time_left = 0.05
+	await wait(0.6)
+	await shot("grill_result")
+	G.goto("travel", {"to": "home", "tod": "night", "next": "dorm", "args": {"mode": "night", "sub": "grill"}})
+	await _night_end()
+
+
+func _grab() -> void:
+	await screen_is("dorm")
+	await wait(1.0)
+	await skip()
+	await wait(3.0)
+	await shot("grab_wait")
+	var dm = cur()
+	dm.player.global_position = Vector3(3.3, 0, 0.95)
+	dm.on_item("door")
+	await wait(0.8)
+	await shot("grab_rider")
+	await skip()
+	dm.on_item("table")
+	await wait(1.2)
+	await shot("grab_eat")
+	await skip()
+	await _bed()
+
+
+func _market() -> void:
+	await screen_is("market")
+	await wait(1.0)
+	await shot("market_arrive")
+	await skip()
+	var mk = cur()
+	mk.player.global_position = Vector3(-7.5, 0, -1.0)
+	await wait(0.4)
+	mk.on_item("moo_ping")
+	await wait(0.6)
+	await shot("market_vendor")
+	await pick(0)
+	await skip()
+	mk.player.global_position = Vector3(1.5, 0, -0.6)
+	mk.on_item("thai_tea")
+	await pick(0)
+	await skip()
+	await wait(0.6)
+	await shot("market_walk")
+	mk.player.global_position = Vector3(7.6, 0, 1.4)
+	mk.on_item("exit")
+	await pick(0)
+	await screen_is("travel")
+	await wait(1.0)
+	await shot("travel_home_night")
+	await _night_end()
+
+
+func _night_end() -> void:
+	await screen_is("dorm")
+	await wait(1.2)
+	await shot("night_room")
+	await skip()
+	await _bed()
+
+
+func _bed() -> void:
+	var dm = cur()
+	dm.player.global_position = Vector3(-2.6, 0, -0.6)
+	dm.on_item("bed")
+	await pick(0)
+	await screen_is("dayend")
+	await shot("day_end")

@@ -1,0 +1,158 @@
+class_name Dialog
+extends Control
+## กล่องบทสนทนาแบบเกม RPG: รูปผู้พูด · ป้ายชื่อ · พิมพ์ทีละตัว · ตัวเลือก
+## ใช้: await dlg.say("เอย", "สวัสดี", Chars.aoey()) · var i: int = await dlg.choose(...)
+
+signal _advance
+signal _picked(i: int)
+
+var box: PanelContainer
+var face: TextureRect
+var face_frame: PanelContainer
+var name_tag: PanelContainer
+var name_label: Label
+var text: RichTextLabel
+var choices: VBoxContainer
+var arrow: Label
+var _typing := false
+var _tw: Tween
+var _waiting_choice := false
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+	box = UI.frame("dialog", 18)
+	box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(box)
+	var h := UI.hbox(16)
+	box.add_child(h)
+	face_frame = UI.frame("slot", 4)
+	face_frame.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	face = TextureRect.new()
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(96, 120)
+	face_frame.add_child(face)
+	h.add_child(face_frame)
+	var v := UI.vbox(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	name_tag = UI.frame("btn", 8)
+	name_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	name_label = UI.label("", 18, Color.WHITE, true)
+	name_label.add_theme_constant_override("outline_size", 4)
+	name_label.add_theme_color_override("font_outline_color", UI.INK)
+	name_tag.add_child(name_label)
+	v.add_child(name_tag)
+	text = UI.rich("", 21, UI.DIALOG_TEXT)
+	text.custom_minimum_size = Vector2(600, 64)
+	v.add_child(text)
+	choices = UI.vbox(2)
+	v.add_child(choices)
+	arrow = UI.label("▼", 16, UI.BRAND, true)
+	arrow.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v.add_child(arrow)
+	var tw := arrow.create_tween().set_loops()
+	tw.tween_property(arrow, "modulate:a", 0.2, 0.45)
+	tw.tween_property(arrow, "modulate:a", 1.0, 0.45)
+	box.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			_click())
+	resized.connect(_layout)
+	_layout()
+
+
+func _layout() -> void:
+	if box == null:
+		return
+	var w := minf(size.x - 40, 1040)
+	box.custom_minimum_size.x = w
+	box.reset_size()
+	box.position = Vector2((size.x - box.size.x) * 0.5, size.y - box.size.y - 18)
+
+
+func is_open() -> bool:
+	return visible
+
+
+func _show(who: String, msg: String, look: Dictionary, expr: String) -> void:
+	visible = true
+	name_tag.visible = who != ""
+	name_label.text = who
+	face_frame.visible = not look.is_empty()
+	if not look.is_empty():
+		face.texture = Chars.portrait(look, expr)
+	text.text = msg
+	text.visible_ratio = 0.0
+	_typing = true
+	arrow.visible = false
+	if _tw:
+		_tw.kill()
+	_tw = create_tween()
+	_tw.tween_property(text, "visible_ratio", 1.0, clampf(msg.length() * 0.022, 0.25, 2.2))
+	_tw.tween_callback(_done_typing)
+	S.play("blip")
+	_layout.call_deferred()
+
+
+func _done_typing() -> void:
+	_typing = false
+	text.visible_ratio = 1.0
+	arrow.visible = not _waiting_choice
+
+
+func say(who: String, msg: String, look: Dictionary = {}, expr: String = "normal") -> void:
+	_waiting_choice = false
+	UI.clear(choices)
+	_show(who, msg, look, expr)
+	await _advance
+	S.play("blip2")
+
+
+func choose(who: String, msg: String, options: Array, look: Dictionary = {}, expr: String = "normal") -> int:
+	_waiting_choice = true
+	UI.clear(choices)
+	_show(who, msg, look, expr)
+	for i in options.size():
+		var b := UI.btn("%d. %s" % [i + 1, options[i]], func(): _picked.emit(i), "opt", 19)
+		choices.add_child(b)
+	_layout.call_deferred()
+	var r: int = await _picked
+	_waiting_choice = false
+	UI.clear(choices)
+	return r
+
+
+func close() -> void:
+	visible = false
+	UI.clear(choices)
+
+
+func _click() -> void:
+	if _typing:
+		if _tw:
+			_tw.kill()
+		_done_typing()
+		return
+	if not _waiting_choice:
+		_advance.emit()
+
+
+func _input(e: InputEvent) -> void:
+	if not visible:
+		return
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_E]:
+			_click()
+			get_viewport().set_input_as_handled()
+		elif _waiting_choice and e.keycode >= KEY_1 and e.keycode <= KEY_9:
+			var i: int = e.keycode - KEY_1
+			if i < choices.get_child_count():
+				if _typing:
+					_done_typing()
+				_picked.emit(i)
+				get_viewport().set_input_as_handled()

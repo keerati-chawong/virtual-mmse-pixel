@@ -1,0 +1,656 @@
+class_name Diorama
+extends Control
+## ฉาก 2.5D: โลก 3D ความละเอียดต่ำ (ขยายแบบ pixel) + ตัวละคร 2D + เดิน WASD + คลิกสิ่งของ
+## ฉากลูก override build() เพื่อวางของ แล้วเรียก add_item() สำหรับของที่กดได้
+
+const SHRINK := 2
+const PICK_LAYER := 2
+const FLOOR_LAYER := 4
+const REACH := 1.25
+
+var container: SubViewportContainer
+var vp: SubViewport
+var world: Node3D
+var cam: Camera3D
+var env: Environment
+var sun: DirectionalLight3D
+var player: Walker
+var overlay: Control       # ป้ายชื่อ/ข้อความไทย (ความละเอียดเต็ม)
+var hud: Control
+var dlg: Dialog
+var items := {}
+var hovered := ""
+var near_id := ""
+var hover_tag: PanelContainer
+var hover_text: Label
+var prompt: PanelContainer
+var prompt_text: Label
+var cam_offset := Vector3(0, 6.4, 10.6)
+var cam_focus := Vector3.ZERO
+var cam_clamp := Rect2(-1.2, -1.0, 2.4, 2.0)   # ขอบเขตจุดโฟกัสกล้อง (x, z)
+var cam_y := 0.8
+var busy := 0              # > 0 = ห้ามผู้เล่นขยับ (มีบทสนทนา/หน้าต่างเปิด)
+var _pending := ""         # ของที่กำลังเดินไปหา
+var signs := []            # ป้ายข้อความไทยที่ลอยตามจุดในโลก 3D
+var post: ShaderMaterial
+
+
+func _ready() -> void:
+	clip_contents = true
+	container = SubViewportContainer.new()
+	container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	container.stretch = true
+	container.stretch_shrink = SHRINK
+	container.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	post = ShaderMaterial.new()
+	post.shader = preload("res://scripts/world/post.gdshader")
+	container.material = post
+	add_child(container)
+	vp = SubViewport.new()
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 1024
+	vp.handle_input_locally = false
+	container.add_child(vp)
+	world = Node3D.new()
+	vp.add_child(world)
+
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("2b3352")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("f3e6d6")
+	env.ambient_light_energy = 0.36
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.92
+	env.glow_enabled = true
+	env.glow_intensity = 0.25
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.3
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.08
+	env.adjustment_contrast = 1.04
+	we.environment = env
+	world.add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -28, 0)
+	sun.light_color = Color("fff0d9")
+	sun.light_energy = 0.8
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.6
+	sun.shadow_opacity = 0.7
+	sun.directional_shadow_max_distance = 30.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	world.add_child(sun)
+
+	cam = Camera3D.new()
+	cam.fov = 29
+	cam.current = true
+	world.add_child(cam)
+
+	overlay = Control.new()
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	hud = Control.new()
+	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud)
+	_build_tags()
+	dlg = Dialog.new()
+	add_child(dlg)
+
+	build()
+	if player:
+		cam_focus = _clamp_focus(player.global_position)
+	_place_cam(1.0)
+	after_build()
+
+
+## ---------- ให้ฉากลูก override ----------
+func build() -> void:
+	pass
+
+func after_build() -> void:
+	pass
+
+func on_item(_id: String) -> void:
+	pass
+
+
+# ============================================================
+# ตัวช่วยสร้างฉาก
+# ============================================================
+func mat(t: Texture2D, ppm: float = 32.0, tint: Color = Color.WHITE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = t
+	m.albedo_color = tint
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.roughness = 1.0
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	if t:
+		m.uv1_scale = Vector3.ONE * (ppm / t.get_width())
+	return m
+
+func flat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 1.0
+	return m
+
+## กล่อง (ผนัง พื้น เฟอร์นิเจอร์) — solid = ชนได้
+func box(sz: Vector3, pos: Vector3, m: Material, solid: bool = true, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sz
+	mi.mesh = bm
+	mi.material_override = m
+	mi.position = pos
+	(parent if parent else world).add_child(mi)
+	if solid:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = sz
+		cs.shape = sh
+		sb.add_child(cs)
+		mi.add_child(sb)
+	return mi
+
+## แผ่นภาพแปะ (ปฏิทิน หน้าต่าง ประตู) — ขนาดตามพิกเซลของภาพ ÷ ppm
+func quad(t: Texture2D, pos: Vector3, rot_y: float = 0.0, ppm: float = 32.0, unshaded: bool = false, parent: Node3D = null) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(t.get_width(), t.get_height()) / ppm
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = t
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.roughness = 1.0
+	if unshaded:
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation_degrees.y = rot_y
+	(parent if parent else world).add_child(mi)
+	return mi
+
+## แผ่นปูพื้น (พรม เงา) วางราบ
+func decal(t: Texture2D, pos: Vector3, ppm: float = 32.0, rot: float = 0.0) -> MeshInstance3D:
+	var mi := quad(t, pos, 0.0, ppm)
+	mi.rotation_degrees = Vector3(-90, rot, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+## สไปรต์ตั้งตรง (ต้นไม้ โคมไฟ หมอน) — ฐานอยู่ที่ pos
+func prop(t: Texture2D, pos: Vector3, px: float = 0.03, billboard: bool = false) -> Sprite3D:
+	var s := Sprite3D.new()
+	s.texture = t
+	s.pixel_size = px
+	s.offset = Vector2(0, t.get_height() * 0.5)
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.shaded = true
+	s.double_sided = true
+	if billboard:
+		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.position = pos
+	world.add_child(s)
+	return s
+
+func omni(pos: Vector3, c: Color, energy: float, rng: float, shadow: bool = false) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.light_color = c
+	l.light_energy = energy
+	l.omni_range = rng
+	l.omni_attenuation = 1.2
+	l.shadow_enabled = shadow
+	world.add_child(l)
+	return l
+
+## ลำแสงปลอม (god ray) — แผ่นโปร่งแสงแบบ additive
+func light_shaft(pos: Vector3, sz: Vector2, rot: Vector3, c: Color = Color(1, 0.95, 0.8, 0.12)) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = sz
+	mi.mesh = q
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = Tex.shaft()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	mi.rotation_degrees = rot
+	world.add_child(mi)
+	return mi
+
+## ฝุ่นลอยในแสง
+func dust(center: Vector3, ext: Vector3, amount: int = 24, c: Color = Color(1, 0.97, 0.85, 0.7)) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 6.0
+	p.preprocess = 6.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = ext
+	p.direction = Vector3(0.2, 1, 0)
+	p.spread = 60
+	p.gravity = Vector3(0, 0.02, 0)
+	p.initial_velocity_min = 0.02
+	p.initial_velocity_max = 0.08
+	var q := QuadMesh.new()
+	q.size = Vector2(0.03, 0.03)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	q.material = m
+	p.mesh = q
+	p.position = center
+	world.add_child(p)
+	return p
+
+func spawn_player(pos: Vector3, look: Dictionary) -> Walker:
+	player = Walker.new(look)
+	world.add_child(player)
+	player.global_position = pos
+	return player
+
+func npc(look: Dictionary, pos: Vector3, d: String = "down", left: bool = false) -> Walker:
+	var w := Walker.new(look)
+	world.add_child(w)
+	w.global_position = pos
+	w.collision_layer = 1   # ผู้เล่นเดินชน NPC ได้
+	w.face(d, left)
+	return w
+
+## ป้ายข้อความไทยลอยในฉาก (ผูกกับจุด 3D)
+func add_sign(text: String, pos: Vector3, size: int = 16, color: Color = Color.WHITE, bg: String = "wood") -> PanelContainer:
+	var p := UI.frame(bg, 8) if bg != "" else PanelContainer.new()
+	if bg == "":
+		p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var l := UI.label(text, size, color, true)
+	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_color_override("font_outline_color", UI.INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.set_meta("pos", pos)
+	overlay.add_child(p)
+	signs.append(p)
+	return p
+
+
+# ============================================================
+# ของที่คลิก/กดได้
+# ============================================================
+## aabb = กล่องสำหรับคลิก · stand = จุดยืนหน้าของ · quest = แสดงเครื่องหมาย "!"
+func add_item(id: String, label: String, aabb: AABB, stand: Vector3, quest: bool = false) -> void:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = PICK_LAYER
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = aabb.size
+	cs.shape = sh
+	sb.add_child(cs)
+	sb.position = aabb.get_center()
+	sb.set_meta("id", id)
+	world.add_child(sb)
+	var mk := Sprite3D.new()
+	mk.texture = Tex.marker(false)
+	mk.pixel_size = 0.03
+	mk.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	mk.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mk.shaded = false
+	mk.no_depth_test = true
+	mk.render_priority = 10
+	mk.position = Vector3(aabb.get_center().x, aabb.end.y + 0.28, aabb.get_center().z)
+	world.add_child(mk)
+	var tw := mk.create_tween().set_loops()
+	tw.tween_property(mk, "position:y", mk.position.y + 0.08, 0.5).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(mk, "position:y", mk.position.y, 0.5).set_trans(Tween.TRANS_SINE)
+	items[id] = {"label": label, "body": sb, "aabb": aabb, "stand": stand, "marker": mk, "quest": quest, "on": true}
+	_refresh_marker(id)
+
+func set_quest(id: String, q: bool) -> void:
+	if items.has(id):
+		items[id].quest = q
+		_refresh_marker(id)
+
+func set_item_label(id: String, label: String) -> void:
+	if items.has(id):
+		items[id].label = label
+
+func enable_item(id: String, on: bool) -> void:
+	if items.has(id):
+		items[id].on = on
+		items[id].body.collision_layer = PICK_LAYER if on else 0
+		_refresh_marker(id)
+
+func _refresh_marker(id: String) -> void:
+	var it: Dictionary = items[id]
+	var mk: Sprite3D = it.marker
+	mk.visible = it.on
+	mk.texture = Tex.marker(it.quest)
+	mk.pixel_size = 0.034 if it.quest else 0.022
+	mk.modulate.a = 1.0 if it.quest else 0.75
+
+
+func _build_tags() -> void:
+	hover_tag = UI.frame("dialog", 8)
+	hover_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hover_text = UI.label("", 16, UI.INK, true)
+	hover_tag.add_child(hover_text)
+	hover_tag.visible = false
+	overlay.add_child(hover_tag)
+	prompt = UI.frame("btn", 8)
+	prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_text = UI.label("", 16, Color.WHITE, true)
+	prompt_text.add_theme_constant_override("outline_size", 4)
+	prompt_text.add_theme_color_override("font_outline_color", UI.INK)
+	prompt.add_child(prompt_text)
+	prompt.visible = false
+	overlay.add_child(prompt)
+
+
+# ============================================================
+# อินพุต
+# ============================================================
+func can_move() -> bool:
+	return busy <= 0 and not dlg.visible and player != null and is_visible_in_tree()
+
+func _mouse_vp() -> Vector2:
+	return container.get_local_mouse_position() / SHRINK
+
+func _ray(mask: int) -> Dictionary:
+	var mp := _mouse_vp()
+	var from := cam.project_ray_origin(mp)
+	var to := from + cam.project_ray_normal(mp) * 60.0
+	var q := PhysicsRayQueryParameters3D.create(from, to, mask)
+	q.collide_with_areas = false
+	return world.get_world_3d().direct_space_state.intersect_ray(q)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not can_move():
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		var hit := _ray(1 << (PICK_LAYER - 1))
+		if hit and hit.collider.has_meta("id"):
+			_go_item(hit.collider.get_meta("id"))
+			get_viewport().set_input_as_handled()
+			return
+		var fl := _ray(1 << (FLOOR_LAYER - 1))
+		if fl:
+			_pending = ""
+			player.walk_to(fl.position)
+			_click_fx(fl.position)
+		get_viewport().set_input_as_handled()
+	elif e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_E, KEY_SPACE, KEY_ENTER]:
+		if near_id != "":
+			_use(near_id)
+			get_viewport().set_input_as_handled()
+
+
+func _go_item(id: String) -> void:
+	var it: Dictionary = items[id]
+	if _dist_to(id) <= REACH:
+		_use(id)
+		return
+	_pending = id
+	player.walk_to(it.stand)
+
+
+func _dist_to(id: String) -> float:
+	var it: Dictionary = items[id]
+	var a: AABB = it.aabb
+	var p := player.global_position
+	var cx := clampf(p.x, a.position.x, a.end.x)
+	var cz := clampf(p.z, a.position.z, a.end.z)
+	var d1 := Vector2(p.x - cx, p.z - cz).length()
+	var st: Vector3 = it.stand
+	return minf(d1, Vector2(p.x - st.x, p.z - st.z).length() + 0.3)
+
+
+func _use(id: String) -> void:
+	if not items.has(id) or not items[id].on:
+		return
+	_pending = ""
+	player.cancel_walk()
+	var a: AABB = items[id].aabb
+	player.face_point(a.get_center())
+	hover_tag.visible = false
+	prompt.visible = false
+	S.play("open")
+	on_item(id)
+
+
+func _on_arrived(ok: bool) -> void:
+	if _pending == "":
+		return
+	var id := _pending
+	_pending = ""
+	if ok or _dist_to(id) <= REACH + 0.6:
+		_use(id)
+	else:
+		G.say("ทางติดอยู่ ลองเดินเข้าไปใกล้ ๆ ด้วย WASD นะ")
+
+
+func _click_fx(p: Vector3) -> void:
+	var s := Sprite3D.new()
+	s.texture = Tex.click_ring()
+	s.pixel_size = 0.03
+	s.rotation_degrees.x = -90
+	s.shaded = false
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	s.position = Vector3(p.x, 0.02, p.z)
+	world.add_child(s)
+	var tw := s.create_tween()
+	tw.tween_property(s, "scale", Vector3.ONE * 1.6, 0.35)
+	tw.parallel().tween_property(s, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(s.queue_free)
+
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	if not player.arrived.is_connected(_on_arrived):
+		player.arrived.connect(_on_arrived)
+	if can_move():
+		var v := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if v.length() > 0.1:
+			if player.target != null:
+				_pending = ""
+				player.cancel_walk()
+			player.step(v, delta)
+		elif not player.follow_target(delta):
+			player.step(Vector2.ZERO, delta)
+	else:
+		if player.target != null and not dlg.visible and busy <= 0:
+			player.follow_target(delta)
+		else:
+			player.step(Vector2.ZERO, delta)
+	tick(delta)
+
+
+## ให้ฉากลูกใช้ต่อ (เช่น ขยับ NPC)
+func tick(_delta: float) -> void:
+	pass
+
+
+func _clamp_focus(p: Vector3) -> Vector3:
+	return Vector3(clampf(p.x, cam_clamp.position.x, cam_clamp.end.x), cam_y, clampf(p.z, cam_clamp.position.y, cam_clamp.end.y))
+
+func _place_cam(k: float) -> void:
+	cam_focus = cam_focus.lerp(_clamp_focus(player.global_position if player else Vector3.ZERO), k)
+	cam.position = cam_focus + cam_offset
+	cam.look_at(cam_focus, Vector3.UP)
+
+
+func _process(delta: float) -> void:
+	if player:
+		_place_cam(clampf(delta * 3.0, 0, 1))
+	_update_tags()
+
+
+func world_to_screen(p: Vector3) -> Vector2:
+	return cam.unproject_position(p) * SHRINK
+
+func _update_tags() -> void:
+	for s in signs:
+		if is_instance_valid(s):
+			var sp := world_to_screen(s.get_meta("pos"))
+			s.reset_size()
+			s.position = sp - Vector2(s.size.x * 0.5, s.size.y)
+			s.visible = not cam.is_position_behind(s.get_meta("pos"))
+	if player == null:
+		return
+	# ของที่เมาส์ชี้
+	var hid := ""
+	if can_move() and get_global_rect().has_point(get_global_mouse_position()):
+		var hit := _ray(1 << (PICK_LAYER - 1))
+		if hit and hit.collider.has_meta("id"):
+			hid = hit.collider.get_meta("id")
+	if hid != hovered:
+		hovered = hid
+		if hid != "":
+			S.play("hover")
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if hid != "" else Control.CURSOR_ARROW
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hid != "" else Input.CURSOR_ARROW)
+	hover_tag.visible = hid != ""
+	if hid != "":
+		hover_text.text = items[hid].label
+		hover_tag.reset_size()
+		hover_tag.position = get_local_mouse_position() + Vector2(18, 14)
+	# ของที่อยู่ใกล้ตัว → ป้าย "E"
+	var best := ""
+	var bd := REACH
+	if can_move():
+		for id in items:
+			if not items[id].on:
+				continue
+			var d := _dist_to(id)
+			if d < bd:
+				bd = d
+				best = id
+	near_id = best
+	prompt.visible = best != "" and best != hid
+	if prompt.visible:
+		var a: AABB = items[best].aabb
+		prompt_text.text = "E  " + items[best].label
+		prompt.reset_size()
+		var sp := world_to_screen(Vector3(a.get_center().x, a.end.y + 0.55, a.get_center().z))
+		prompt.position = sp - Vector2(prompt.size.x * 0.5, prompt.size.y)
+	for id in items:
+		var mk: Sprite3D = items[id].marker
+		var hot: bool = id == hid or id == best
+		mk.modulate = Color(1, 1, 1, 1) if hot or items[id].quest else Color(1, 1, 1, 0.7)
+		mk.scale = Vector3.ONE * (1.35 if hot else 1.0)
+
+
+## เปิดหน้าต่าง/บทสนทนา (กันผู้เล่นเดิน)
+func lock() -> void:
+	busy += 1
+	if player:
+		player.cancel_walk()
+
+func unlock() -> void:
+	busy = maxi(0, busy - 1)
+
+func _exit_tree() -> void:
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+# ============================================================
+# หน้าต่างป๊อปอัป (await ได้) — คืนค่าลำดับปุ่มที่กด
+# ============================================================
+signal _pop_closed(i: int)
+
+func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: float = 720) -> int:
+	lock()
+	var back := ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.2, 0.55)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(back)
+	var cc := CenterContainer.new()
+	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_child(cc)
+	var p := UI.frame("panel", 22)
+	p.custom_minimum_size.x = width
+	cc.add_child(p)
+	var v := UI.vbox(12)
+	p.add_child(v)
+	if title != "":
+		v.add_child(UI.title(title, 26, UI.GOLD))
+	v.add_child(body)
+	var row := UI.hbox(10)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	v.add_child(row)
+	for i in buttons.size():
+		row.add_child(UI.btn(buttons[i], func(): _pop_closed.emit(i), "primary" if i == buttons.size() - 1 else "", 18))
+	p.scale = Vector2(0.92, 0.92)
+	p.pivot_offset = p.size * 0.5
+	var tw := p.create_tween()
+	tw.tween_property(p, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+	S.play("open")
+	var r: int = await _pop_closed
+	back.queue_free()
+	unlock()
+	return r
+
+
+## พื้นสำหรับคลิกเดิน (ไม่ชนผู้เล่น)
+func walk_floor(sz: Vector2, center: Vector3 = Vector3.ZERO) -> void:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1 << (FLOOR_LAYER - 1)
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(sz.x, 0.1, sz.y)
+	cs.shape = sh
+	sb.add_child(cs)
+	sb.position = center - Vector3(0, 0.05, 0)
+	world.add_child(sb)
+
+## กำแพงล่องหน (กันเดินออกนอกฉาก)
+func block(sz: Vector3, pos: Vector3) -> void:
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = sz
+	cs.shape = sh
+	sb.add_child(cs)
+	sb.position = pos
+	world.add_child(sb)
+
+## หัวใจลอยขึ้น (กอดหมอน กินอร่อย)
+func hearts(at: Vector3, n: int = 5) -> void:
+	for i in n:
+		var s := Sprite3D.new()
+		s.texture = Tex.heart()
+		s.pixel_size = 0.03
+		s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		s.shaded = false
+		s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		s.no_depth_test = true
+		s.position = at + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.1, 0.1))
+		world.add_child(s)
+		var tw := s.create_tween()
+		tw.tween_interval(i * 0.12)
+		tw.tween_property(s, "position:y", s.position.y + 0.9, 1.1).set_trans(Tween.TRANS_SINE)
+		tw.parallel().tween_property(s, "modulate:a", 0.0, 1.1).set_delay(0.4)
+		tw.tween_callback(s.queue_free)

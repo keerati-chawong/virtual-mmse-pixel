@@ -10,15 +10,14 @@ config_version=5
 
 [application]
 
-config/name="Virtual MMSE Simulation (Pixel)"
-config/description="เกมฝึกประเมิน MMSE สำหรับนักศึกษาพยาบาล — คณะพยาบาลศาสตร์ มหาวิทยาลัยขอนแก่น"
+config/name="Virtual MMSE — วันหนึ่งของนักศึกษาพยาบาล (DEMO 2.5D)"
+config/description="เดโม 2.5D pixel art: ชีวิตนักศึกษาพยาบาล คณะพยาบาลศาสตร์ มหาวิทยาลัยขอนแก่น — หอพัก แต่งตัว ออกไปชุมชน/โรงพยาบาล/คณะ ตอนเย็นกับเพื่อน"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/logo_nursing.png"
 
 [autoload]
 
-D="*res://scripts/data.gd"
 G="*res://scripts/game.gd"
 S="*res://scripts/sfx.gd"
 
