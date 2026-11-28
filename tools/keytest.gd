@@ -1,5 +1,5 @@
 extends Node
-## ทดสอบเดินด้วยปุ่ม WASD: godot --path . -- --keytest
+## ทดสอบเดินด้วยปุ่ม WASD + คลิกเมาส์ที่สิ่งของ: godot --path . -- --keytest
 
 var main: Node
 
@@ -29,6 +29,25 @@ func run(m: Node) -> void:
 		Input.parse_input_event(up)
 		await get_tree().create_timer(0.2).timeout
 		print(OS.get_keycode_string(k), " moved ", dm.player.global_position - p0)
+	# คลิกเมาส์ที่ปฏิทิน ต้องเดินไปแล้วเปิดหน้าต่างปฏิทิน
+	var a: AABB = dm.items["calendar"].aabb
+	var sp: Vector2 = dm.world_to_screen(a.get_center())
+	var mm := InputEventMouseMotion.new()
+	mm.position = sp
+	mm.global_position = sp
+	Input.parse_input_event(mm)
+	Input.warp_mouse(sp)
+	await get_tree().create_timer(0.2).timeout
+	for down in [true, false]:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = down
+		mb.position = sp
+		mb.global_position = sp
+		Input.parse_input_event(mb)
+		await get_tree().process_frame
+	await get_tree().create_timer(4.0).timeout
+	print("click calendar at ", sp, " -> popup open=", dm.busy > 0)
 	get_tree().quit()
 
 

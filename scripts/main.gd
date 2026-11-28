@@ -24,12 +24,16 @@ func _ready() -> void:
 	_setup_input()
 	theme = UI.make_theme()
 	G.main = self
+	# คลิกที่ไม่โดนปุ่ม/หน้าต่าง ต้องผ่านไปถึงฉาก (_unhandled_input) ได้
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new()
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.color = Color("1d2236")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	content = Control.new()
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(content)
 	fader = ColorRect.new()
 	fader.color = Color("10121c")
