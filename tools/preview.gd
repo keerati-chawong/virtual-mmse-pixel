@@ -22,6 +22,17 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 	await get_tree().create_timer(2.2).timeout
 	await _close_all()
 	await shot(dir, scene + "_" + place + "_a")
+	# ถ่ายขอบซ้าย/ขวาสุดของฉาก (กล้องเลื่อนสุดทาง) ไว้ตรวจขอบแมพ
+	if main.current.player and scene != "dorm":
+		var pl: Walker = main.current.player
+		var p0 := pl.global_position
+		for side in [["L", -30.0], ["R", 30.0]]:
+			pl.global_position = Vector3(side[1], 0, p0.z)
+			main.current._place_cam(1.0)
+			await get_tree().create_timer(0.3).timeout
+			await shot(dir, scene + "_" + place + "_" + side[0])
+		pl.global_position = p0
+		main.current._place_cam(1.0)
 	if scene == "outside":
 		main.current._skip_work()
 		await get_tree().create_timer(4.0).timeout

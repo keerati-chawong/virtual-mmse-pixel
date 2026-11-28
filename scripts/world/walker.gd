@@ -18,6 +18,8 @@ var bob := 0.0
 var target = null
 var _stuck_t := 0.0
 var _last_dist := 0.0
+var speed_k := 1.0          # NPC เดินเล่นช้ากว่าผู้เล่น
+var quiet := false          # ไม่เล่นเสียงเท้า (NPC ประกอบฉาก)
 signal arrived(ok: bool)
 
 
@@ -101,7 +103,7 @@ func step(v: Vector2, delta: float) -> void:
 			flip = v.x < 0
 		else:
 			dir = "down" if v.y > 0 else "up"
-		velocity = Vector3(v.x, 0, v.y) * SPEED
+		velocity = Vector3(v.x, 0, v.y) * SPEED * speed_k
 		moving = true
 	else:
 		velocity = Vector3.ZERO
@@ -113,10 +115,10 @@ func step(v: Vector2, delta: float) -> void:
 func _anim(delta: float) -> void:
 	if moving:
 		_anim_t += delta
-		if _anim_t > 0.13:
+		if _anim_t > 0.13 / maxf(speed_k, 0.4):
 			_anim_t = 0.0
 			_frame += 1
-			if _frame % 2 == 1:
+			if _frame % 2 == 1 and not quiet:
 				S.play("step", randf_range(0.9, 1.1))
 	else:
 		_frame = 0

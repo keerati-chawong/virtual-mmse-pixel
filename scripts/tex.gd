@@ -776,3 +776,221 @@ static func plastic_table(c: Color = Color("e0574f")) -> ImageTexture:
 		Px.r(img, 24, 10, 6, 2, c); Px.r(img, 25, 12, 1, 5, c); Px.r(img, 29, 12, 1, 5, c)
 		Px.ell(img, 10, 3, 3, 1.4, Color("e8a05a")); Px.ell(img, 19, 3, 2, 1.2, Color("8fc2e8"))
 		return Px.outline(img, Color("3a2a20")))
+
+
+# ============================================================
+# ของประกอบฉากรอบนอก + สิ่งมีชีวิต
+# ============================================================
+static func puff() -> ImageTexture:
+	return _c("puff", func():
+		var img := Px.blank(16, 16)
+		for y in 16:
+			for x in 16:
+				var d := Vector2(x + 0.5 - 8, y + 0.5 - 8).length() / 8.0
+				if d < 1.0:
+					img.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - d) * 1.5, 0, 1)))
+		return img)
+
+## ทิวเขา + ทิวไม้ไกล ๆ (ฉากหลังชนบท)
+static func hills() -> ImageTexture:
+	return _c("hills", func():
+		var w := 192
+		var h := 48
+		var img := Px.blank(w, h)
+		var r := _rng(31)
+		for x in w:
+			var y1 := int(14 + sin(x * 0.045) * 6 + sin(x * 0.11 + 1.3) * 3)
+			Px.r(img, x, y1, 1, h - y1, Color("a9cdb6"))
+			var y2 := int(24 + sin(x * 0.07 + 2.0) * 4 + sin(x * 0.19) * 2)
+			Px.r(img, x, y2, 1, h - y2, Color("8dbf8e"))
+		# ทิวไม้เป็นพุ่มกลม ๆ
+		var x := 0
+		while x < w + 8:
+			var rr := r.randi_range(4, 7)
+			var cy := 34 - r.randi_range(0, 4)
+			Px.ell(img, x, cy, rr, rr - 1, Color("6aa86a"))
+			Px.ell(img, x - 1, cy - 2, rr * 0.5, rr * 0.4, Color("7fba78"))
+			x += r.randi_range(5, 9)
+		Px.r(img, 0, 36, w, h - 36, Color("6aa86a"))
+		# ต้นตาลโดด ๆ
+		for px in [30, 88, 150]:
+			Px.r(img, px, 18, 1, 18, Color("6a5a40"))
+			Px.ell(img, px, 17, 4, 2.5, Color("5f9a5f"))
+		return img)
+
+## ตึกในเมืองไกล ๆ (กลางวัน/กลางคืน)
+static func skyline(night: bool = false) -> ImageTexture:
+	return _c("skyline_%s" % night, func():
+		var w := 192
+		var h := 64
+		var img := Px.blank(w, h)
+		var r := _rng(77 if night else 78)
+		var x := 0
+		var base_c := Color("2a2f52") if night else Color("c9d6e3")
+		while x < w:
+			var bw := r.randi_range(10, 22)
+			var bh := r.randi_range(18, 56)
+			var c := base_c.lightened(r.randf_range(-0.06, 0.1)) if not night else base_c.lightened(r.randf_range(-0.1, 0.12))
+			Px.r(img, x, h - bh, bw, bh, c)
+			Px.r(img, x, h - bh, bw, 1, c.lightened(0.15))
+			for wy in range(h - bh + 3, h - 2, 4):
+				for wx in range(x + 2, x + bw - 2, 3):
+					var lit := r.randf() < (0.45 if night else 0.0)
+					var wc := Color("ffd98a") if lit else (c.darkened(0.25) if night else Color("9fb8cf"))
+					Px.r(img, wx, wy, 2, 2, wc)
+			if r.randf() < 0.3:
+				Px.r(img, x + bw / 2, h - bh - 4, 1, 4, c.darkened(0.2))
+			x += bw + r.randi_range(0, 3)
+		return img)
+
+static func cloud(i: int = 0) -> ImageTexture:
+	return _c("cloud_%d" % i, func():
+		var img := Px.blank(48, 18)
+		var blobs := [[12, 11, 9, 6], [24, 8, 11, 7], [36, 11, 9, 5], [18, 13, 10, 4], [31, 13, 10, 4]]
+		if i == 1:
+			blobs = [[10, 12, 8, 5], [20, 9, 9, 6], [30, 12, 9, 5]]
+		for b in blobs:
+			Px.ell(img, b[0], b[1], b[2], b[3], Color("ffffff"))
+		for b in blobs:
+			Px.ell(img, b[0], b[1] + b[3] * 0.6, b[2] * 0.8, b[3] * 0.35, Color("e6eef7"))
+		return img)
+
+static func bird(f: int = 0) -> ImageTexture:
+	return _c("bird_%d" % f, func():
+		var img := Px.blank(9, 5)
+		var c := Color("3a3a48")
+		Px.r(img, 4, 2, 1, 2, c)
+		if f == 0:
+			Px.p(img, 3, 1, c); Px.p(img, 2, 0, c); Px.p(img, 5, 1, c); Px.p(img, 6, 0, c)
+			Px.p(img, 1, 0, c); Px.p(img, 7, 0, c)
+		else:
+			Px.p(img, 3, 2, c); Px.p(img, 2, 3, c); Px.p(img, 5, 2, c); Px.p(img, 6, 3, c)
+			Px.p(img, 1, 3, c); Px.p(img, 7, 3, c)
+		return img)
+
+static func car(c: Color = Color("3f86d6")) -> ImageTexture:
+	return _c("car_" + c.to_html(), func():
+		var img := Px.blank(46, 20)
+		Px.r(img, 1, 8, 44, 7, c)
+		Px.r(img, 10, 2, 22, 7, c)
+		Px.r(img, 12, 3, 8, 5, Color("bfe0f5")); Px.r(img, 22, 3, 8, 5, Color("bfe0f5"))
+		Px.r(img, 1, 8, 44, 1, c.lightened(0.25))
+		Px.r(img, 42, 10, 3, 2, Color("fff3c4")); Px.r(img, 1, 10, 2, 2, Color("e0574f"))
+		Px.r(img, 1, 14, 44, 1, c.darkened(0.3))
+		for wx in [10, 35]:
+			Px.ell(img, wx, 16, 3.6, 3.6, Color("2a2a33")); Px.ell(img, wx, 16, 1.4, 1.4, Color("aab6c6"))
+		return Px.outline(img, Color("23262f")))
+
+## รถกระบะ (มีของท้ายรถ)
+static func pickup(c: Color = Color("f6f7fa")) -> ImageTexture:
+	return _c("pickup_" + c.to_html(), func():
+		var img := Px.blank(50, 22)
+		Px.r(img, 1, 10, 48, 7, c)
+		Px.r(img, 28, 3, 14, 8, c)
+		Px.r(img, 30, 4, 9, 5, Color("bfe0f5"))
+		Px.r(img, 3, 6, 22, 4, Color("e0b23a")); Px.r(img, 6, 4, 8, 3, Color("4fa65e"))   # ของท้ายกระบะ
+		Px.r(img, 46, 12, 3, 2, Color("fff3c4"))
+		Px.r(img, 1, 16, 48, 1, c.darkened(0.3))
+		for wx in [10, 39]:
+			Px.ell(img, wx, 18, 3.6, 3.6, Color("2a2a33")); Px.ell(img, wx, 18, 1.4, 1.4, Color("aab6c6"))
+		return Px.outline(img, Color("23262f")))
+
+## มอเตอร์ไซค์มีคนขี่ (ใส่หมวกกันน็อก)
+static func moto_rider(c: Color = Color("e0574f"), shirt: Color = Color("3f86d6"), helmet: Color = Color("f6f7fa")) -> ImageTexture:
+	return _c("motor_%s_%s_%s" % [c.to_html(), shirt.to_html(), helmet.to_html()], func():
+		var img := Px.blank(34, 32)
+		Px.ell(img, 7, 26, 5, 5, Color("2a2a33")); Px.ell(img, 27, 26, 5, 5, Color("2a2a33"))
+		Px.ell(img, 7, 26, 2, 2, Color("aab6c6")); Px.ell(img, 27, 26, 2, 2, Color("aab6c6"))
+		Px.r(img, 9, 19, 16, 5, c); Px.r(img, 25, 19, 4, 3, c.darkened(0.2))
+		Px.r(img, 23, 13, 2, 9, Color("8a9aae")); Px.r(img, 21, 12, 5, 2, Color("2b2b35"))
+		# คนขี่
+		Px.r(img, 12, 8, 7, 9, shirt)                       # ตัว
+		Px.r(img, 18, 10, 5, 2, shirt.darkened(0.15))       # แขน
+		Px.r(img, 21, 11, 2, 2, Color("e2ae84"))            # มือ
+		Px.r(img, 13, 16, 8, 3, Color("2f4a7e")); Px.r(img, 19, 18, 2, 5, Color("2f4a7e"))   # ขา
+		Px.ell(img, 15.5, 5, 4, 4, helmet); Px.r(img, 16, 4, 4, 2, Color("3a4050"))           # หมวก + กระจก
+		return Px.outline(img, Color("23262f")))
+
+static func dog(sleep: bool = false) -> ImageTexture:
+	return _c("dog_%s" % sleep, func():
+		var img := Px.blank(20, 12)
+		var b := Color("d9a46a")
+		if sleep:
+			Px.ell(img, 9, 8, 8, 3.5, b)
+			Px.ell(img, 15, 7, 3.5, 3, b)
+			Px.r(img, 14, 4, 2, 2, b.darkened(0.25))
+			Px.r(img, 15, 7, 2, 1, Color("3a2a20"))
+			Px.r(img, 2, 8, 3, 1, b.darkened(0.2))
+		else:
+			Px.ell(img, 9, 6, 6, 3, b)
+			Px.r(img, 4, 8, 2, 4, b); Px.r(img, 12, 8, 2, 4, b)
+			Px.ell(img, 16, 4, 3, 2.6, b); Px.r(img, 15, 1, 2, 2, b.darkened(0.25))
+			Px.p(img, 17, 3, Color("1f1d27")); Px.p(img, 19, 5, Color("1f1d27"))
+			Px.r(img, 1, 3, 3, 1, b)
+		Px.r(img, 6, 5, 4, 2, b.lightened(0.15))
+		return Px.outline(img, Color("3a2a20")))
+
+## รั้วไม้ไผ่
+static func fence() -> ImageTexture:
+	return _c("fence", func():
+		var img := Px.blank(32, 14)
+		var c := Color("d9b36a")
+		for x in range(1, 32, 4):
+			Px.r(img, x, 1, 2, 13, c); Px.r(img, x, 1, 1, 13, c.lightened(0.15))
+		Px.r(img, 0, 4, 32, 2, c.darkened(0.15)); Px.r(img, 0, 9, 32, 2, c.darkened(0.15))
+		return Px.outline(img, Color("5a4030")))
+
+## นาข้าว (ปูซ้ำ)
+static func paddy() -> ImageTexture:
+	return _c("paddy", func():
+		var img := Px.blank(32, 32)
+		img.fill(Color("8fcf6a"))
+		for y in range(0, 32, 4):
+			for x in range(0, 32, 2):
+				Px.p(img, x + (y / 4) % 2, y, Color("6fb04f"))
+				Px.p(img, x + (y / 4) % 2, y + 1, Color("a6dd7a"))
+		Px.noise(img, 0, 0, 32, 32, 0.06, 0.25, 9)
+		return img)
+
+## ผ้าตากบนราว
+static func cloth(c: Color) -> ImageTexture:
+	return _c("cloth_" + c.to_html(), func():
+		var img := Px.blank(10, 12)
+		Px.r(img, 0, 0, 10, 9, c)
+		Px.r(img, 2, 9, 6, 3, c)
+		Px.r(img, 0, 0, 10, 1, c.darkened(0.2))
+		Px.r(img, 1, 3, 8, 1, c.lightened(0.2))
+		return Px.outline(img, c.darkened(0.45)))
+
+## ร่มแม่ค้า
+static func umbrella(a: Color, b: Color) -> ImageTexture:
+	return _c("umb_%s_%s" % [a.to_html(), b.to_html()], func():
+		var img := Px.blank(34, 30)
+		for x in 34:
+			var t := absf(x - 16.5) / 16.5
+			var top := int(2 + t * t * 8)
+			Px.r(img, x, top, 1, 11 - top + 2, a if (x / 6) % 2 == 0 else b)
+		Px.r(img, 16, 12, 2, 18, Color("5a5a66"))
+		return Px.outline(img, Color("3a2a20")))
+
+## ดอกไม้กระถาง/แปลงดอกไม้เล็ก ๆ
+static func flowers(c: Color = Color("e86a8a")) -> ImageTexture:
+	return _c("flowers_" + c.to_html(), func():
+		var img := Px.blank(18, 10)
+		Px.ell(img, 9, 7, 8, 3, Color("4f9e62"))
+		for f in [[3, 4], [7, 2], [11, 3], [15, 5], [9, 6], [5, 7]]:
+			Px.r(img, f[0], f[1], 2, 2, c if f[0] % 2 else Color("ffd36b"))
+		return Px.outline(img, Color("2b3a2a")))
+
+## ตึกแถว / ร้านค้าเล็ก ๆ ด้านหน้า (ใช้ปิดขอบฉาก)
+static func shopfront(c: Color, awn: Color, night: bool = false) -> ImageTexture:
+	return _c("shopf_%s_%s_%s" % [c.to_html(), awn.to_html(), night], func():
+		var img := Px.blank(32, 32)
+		img.fill(c)
+		Px.r(img, 4, 4, 10, 8, Color("ffd98a") if night else Color("9fc2de"))
+		Px.r(img, 18, 4, 10, 8, Color("ffd98a") if night else Color("9fc2de"))
+		Px.r(img, 0, 14, 32, 4, awn); Px.r(img, 0, 17, 32, 1, awn.darkened(0.25))
+		Px.r(img, 3, 19, 26, 13, Color("ffe7b0") if night else Color("6a5a50"))
+		for x in range(3, 29, 4):
+			Px.r(img, x, 19, 1, 13, Color("8a7a70") if not night else Color("e0c080"))
+		return img)
