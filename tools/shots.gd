@@ -123,6 +123,18 @@ func flow() -> void:
 	w._rebuild()
 	await wait(0.2)
 	await shot("wardrobe_custom")
+	w.tab = 1
+	w._rebuild()
+	await wait(0.2)
+	await shot("wardrobe_face")
+	w.tab = 0
+	if place == "hospital":
+		w.look.outfit = "scrub_mint"; w.look.hat = "scrub"; w.look.acc = "stetho"; w.look.shoes = "sneaker"
+	elif place == "community":
+		w.look.outfit = "comm_vest"; w.look.hat = "sun"
+	w._rebuild()
+	await wait(0.2)
+	await shot("wardrobe_extra")
 	w._finish()
 	await wait(0.4)
 	await skip()
@@ -181,16 +193,22 @@ func _grill() -> void:
 	await shot("grill_intro")
 	await skip()
 	await until(func(): return g.running, 10, "grill start")
-	for p in [Vector2(150, 96), Vector2(170, 112), Vector2(160, 90)]:
-		g._place(0, p)
-	await wait(2.6)
-	for s in g.slices:
-		if s.owner == 0:
-			g._flip(s)
-	await wait(1.8)
-	await shot("grill_play")
-	await wait(1.5)
-	await shot("grill_play2")
+	# เล่นอัตโนมัติ: กดตอนเข็มอยู่กลางโซนทอง (พลาดบ้างเป็นบางจังหวะ)
+	var t := 0.0
+	var shot_at := [2.2, 6.0]
+	var miss_every := 4
+	var n_press := 0
+	while t < 9.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if g.wait_t <= 0 and absf(g._rel() - g.zone_w * 0.5) < 0.06:
+			n_press += 1
+			if n_press % miss_every != 0:
+				g._press()
+		if shot_at.size() > 0 and t >= shot_at[0]:
+			shot_at.pop_front()
+			await shot("grill_play" if shot_at.size() == 1 else "grill_play2")
+	print("grill score ", g.score, " combo ", g.combo, " burnt ", g.burnt)
 	g.time_left = 0.05
 	await wait(0.6)
 	await shot("grill_result")

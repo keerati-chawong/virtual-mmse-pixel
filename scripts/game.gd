@@ -47,6 +47,18 @@ func weekday(d: int = day) -> String:
 func place_info(id: String = "") -> Dictionary:
 	return PLACES[id if id != "" else quest()]
 
+## ชุดนี้ใส่ไปสถานที่นี้ได้ไหม
+func outfit_ok(outfit: String, place_id: String) -> bool:
+	return place_id in Chars.outfit_info(outfit).fits
+
+## ชื่อชุดที่ใส่ไปสถานที่นี้ได้ (ใช้ในข้อความเตือน)
+func outfit_hint(place_id: String) -> String:
+	match place_id:
+		"hospital": return "ชุดพยาบาล หรือชุดสครับ"
+		"community": return "ชุดพยาบาล หรือเสื้อกั๊กเยี่ยมบ้าน"
+		"faculty": return "ชุดนักศึกษา"
+	return "ชุดที่เหมาะ"
+
 ## หน้าตาที่ใช้วาดตัวละครตอนนี้ (ยังไม่แต่งตัว = ชุดนอน)
 func cur_look() -> Dictionary:
 	var l := look.duplicate()

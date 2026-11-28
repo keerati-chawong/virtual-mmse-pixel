@@ -1,6 +1,6 @@
 class_name Wardrobe
 extends Control
-## ตู้เสื้อผ้า: เลือกชุด (พยาบาล / นักศึกษา / ชุดเล่น) + กระโปรง/กางเกง + ทรงผม สีผม สีผิว สีตา
+## ตู้เสื้อผ้า: แท็บ "ชุด" (ชุด + กระโปรง/กางเกง + หมวก รองเท้า เครื่องประดับ) · แท็บ "หน้าตา" (ทรงผม สีผม สีผิว สีตา)
 
 signal done
 
@@ -11,8 +11,15 @@ var dir_i := 0
 var walking := false
 var _t := 0.0
 var _f := 0
-var outfit_row: HBoxContainer
+var outfit_row: HFlowContainer
 var bottom_row: HBoxContainer
+var hat_row: HFlowContainer
+var shoe_row: HFlowContainer
+var acc_row: HFlowContainer
+var tab_clothes: VBoxContainer
+var tab_face: VBoxContainer
+var tab_btns: HBoxContainer
+var tab := 0
 var hair_row: HFlowContainer
 var hair_c_row: HFlowContainer
 var skin_row: HFlowContainer
@@ -72,19 +79,36 @@ func _ready() -> void:
 
 	# ---------- ตัวเลือก ----------
 	var right := UI.vbox(5)
-	right.custom_minimum_size.x = 640
+	right.custom_minimum_size.x = 660
 	main.add_child(right)
-	right.add_child(_section("ชุดวันนี้"))
-	outfit_row = UI.hbox(10)
-	right.add_child(outfit_row)
+	tab_btns = UI.hbox(8)
+	right.add_child(tab_btns)
+	# แท็บ 1: ชุด + ของแต่งตัว
+	tab_clothes = UI.vbox(5)
+	right.add_child(tab_clothes)
+	tab_clothes.add_child(_section("ชุดวันนี้"))
+	outfit_row = UI.flow(6)
+	tab_clothes.add_child(outfit_row)
 	bottom_row = UI.hbox(8)
-	right.add_child(bottom_row)
-	right.add_child(_section("ทรงผม"))
+	tab_clothes.add_child(bottom_row)
+	tab_clothes.add_child(_section("หมวก / ที่คาดผม"))
+	hat_row = UI.flow(6)
+	tab_clothes.add_child(hat_row)
+	tab_clothes.add_child(_section("รองเท้า"))
+	shoe_row = UI.flow(6)
+	tab_clothes.add_child(shoe_row)
+	tab_clothes.add_child(_section("เครื่องประดับ"))
+	acc_row = UI.flow(6)
+	tab_clothes.add_child(acc_row)
+	# แท็บ 2: หน้าตา
+	tab_face = UI.vbox(5)
+	right.add_child(tab_face)
+	tab_face.add_child(_section("ทรงผม"))
 	hair_row = UI.flow(6)
-	right.add_child(hair_row)
-	right.add_child(_section("สีผม"))
+	tab_face.add_child(hair_row)
+	tab_face.add_child(_section("สีผม"))
 	hair_c_row = UI.flow(6)
-	right.add_child(hair_c_row)
+	tab_face.add_child(hair_c_row)
 	var two := UI.hbox(28)
 	var sv := UI.vbox(6)
 	sv.custom_minimum_size.x = 250
@@ -98,7 +122,7 @@ func _ready() -> void:
 	eye_row = UI.flow(6)
 	ev.add_child(eye_row)
 	two.add_child(ev)
-	right.add_child(two)
+	tab_face.add_child(two)
 	note = UI.wrap(UI.label("", 15, UI.INK_2, true))
 	right.add_child(note)
 	var foot := UI.hbox(10)
@@ -115,12 +139,24 @@ func _section(t: String) -> Label:
 
 
 func _rebuild() -> void:
+	for k in ["hat", "shoes", "acc"]:
+		if not look.has(k):
+			look[k] = "none" if k == "acc" else "auto"
+	UI.clear(tab_btns)
+	for i in 2:
+		var b := UI.btn(["👗 ชุด & ของแต่งตัว", "💇 หน้าตา & ทรงผม"][i], func(): tab = i; _rebuild(), "", 16)
+		if tab == i:
+			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
+		tab_btns.add_child(b)
+	tab_clothes.visible = tab == 0
+	tab_face.visible = tab == 1
 	UI.clear(outfit_row)
 	for o in Chars.OUTFITS:
 		var l := look.duplicate()
 		l.outfit = o.id
-		var b := _pic_btn(Chars.frame(l, "down", 0), 3.0, o.name, o.desc, look.outfit == o.id)
-		b.custom_minimum_size = Vector2(205, 0)
+		var b := _pic_btn(Chars.portrait(l), 2.0, o.name, "", look.outfit == o.id, true)
+		b.custom_minimum_size = Vector2(118, 0)
+		b.tooltip_text = o.desc
 		b.pressed.connect(func(): look.outfit = o.id; _rebuild())
 		outfit_row.add_child(b)
 	UI.clear(bottom_row)
@@ -133,6 +169,9 @@ func _rebuild() -> void:
 		if look.bottom == bt[0]:
 			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
 		bottom_row.add_child(b)
+	_opt_row(hat_row, Chars.HATS, "hat")
+	_opt_row(shoe_row, Chars.SHOES, "shoes")
+	_opt_row(acc_row, Chars.ACCS, "acc")
 	UI.clear(hair_row)
 	for h in Chars.HAIR_STYLES:
 		var l := look.duplicate()
@@ -143,11 +182,20 @@ func _rebuild() -> void:
 	_swatches(hair_c_row, Chars.HAIR_COLORS, "hair_c")
 	_swatches(skin_row, Chars.SKINS, "skin")
 	_swatches(eye_row, Chars.EYES, "eyes")
-	var need: String = G.place_info().outfit
-	var nm := "ชุดพยาบาล" if need == "nurse" else "ชุดนักศึกษา"
-	note.text = ("✔ " if look.outfit == need else "💡 ") + "เควสวันนี้: %s — ควรใส่%s" % [G.place_info().name, nm]
-	note.add_theme_color_override("font_color", UI.OK if look.outfit == need else UI.WARN)
+	var ok := G.outfit_ok(look.outfit, G.quest())
+	note.text = ("✔ " if ok else "💡 ") + "เควสวันนี้: %s — ควรใส่%s" % [G.place_info().name, G.outfit_hint(G.quest())]
+	note.add_theme_color_override("font_color", UI.OK if ok else UI.WARN)
 	_render()
+
+
+## แถวปุ่มตัวเลือกแบบข้อความ (หมวก รองเท้า เครื่องประดับ)
+func _opt_row(row: HFlowContainer, list: Array, key: String) -> void:
+	UI.clear(row)
+	for it in list:
+		var b := UI.btn(it.name, func(): look[key] = it.id; _rebuild(), "", 14)
+		if str(look.get(key, "")) == it.id:
+			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
+		row.add_child(b)
 
 
 func _pic_btn(t: Texture2D, k: float, title: String, sub: String, on: bool, vertical: bool = false) -> Button:
