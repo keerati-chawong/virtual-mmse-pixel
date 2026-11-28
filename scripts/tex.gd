@@ -593,6 +593,11 @@ static func food(kind: String) -> ImageTexture:
 				for i in 4:
 					Px.ell(img, 3 + i * 3.4, 6, 1.8, 2.8, Color("c9765a"))
 				Px.r(img, 0, 6, 16, 1, Color("6a4030"))
+			"mala":
+				for i in 3:
+					Px.r(img, 2 + i * 5, 0, 1, 12, Color("c9a171"))
+					Px.r(img, 1 + i * 5, 2, 3, 6, [Color("c8402e"), Color("a83a2a"), Color("d8643a")][i])
+					Px.p(img, 2 + i * 5, 3, Color("f2c25a")); Px.p(img, 1 + i * 5, 6, Color("5a9a3a"))
 			"roti":
 				Px.r(img, 2, 4, 12, 6, Color("f2d38a")); Px.r(img, 2, 4, 12, 1, Color("fbe7b0"))
 				Px.line(img, 3, 6, 13, 8, Color("fbfbf7"))
@@ -604,3 +609,170 @@ static func stall_sign(c: Color) -> ImageTexture:
 		img.fill(c)
 		Px.r(img, 0, 0, 40, 1, c.lightened(0.3))
 		return Px.outline(img, Color("2b2733")))
+
+
+# ============================================================
+# ฉากนอกอาคาร (รอบสอง): ดิน หลังคาสังกะสี เสาไฟฟ้า รถพยาบาล ฯลฯ
+# ============================================================
+## ขอบดินด้านข้างของแผ่นฉาก (ให้ดูเป็นไดโอรามาเหมือนห้อง)
+static func soil() -> ImageTexture:
+	return _c("soil", func():
+		var img := Px.blank(32, 32)
+		img.fill(Color("8a6446"))
+		var rng := _rng(11)
+		for i in 60:
+			var x := rng.randi_range(0, 31)
+			var y := rng.randi_range(0, 31)
+			Px.p(img, x, y, Color("6f4e36") if i % 3 else Color("a47b58"))
+		for x in 32:
+			Px.p(img, x, 0, Color("5e8e45")); Px.p(img, x, 1, Color("6f4e36"))
+		return img)
+
+static func dirt() -> ImageTexture:
+	return _c("dirt", func():
+		var img := Px.blank(32, 32)
+		img.fill(Color("d1ad7c"))
+		var rng := _rng(21)
+		for i in 50:
+			var x := rng.randi_range(0, 31)
+			var y := rng.randi_range(0, 31)
+			Px.p(img, x, y, Color("b89263") if i % 2 else Color("e2c497"))
+		for i in 6:
+			Px.r(img, rng.randi_range(0, 28), rng.randi_range(0, 30), 3, 1, Color("a98256"))
+		return img)
+
+static func zinc(c: Color = Color("8fa3b4")) -> ImageTexture:
+	return _c("zinc_" + c.to_html(), func():
+		var img := Px.blank(32, 32)
+		img.fill(c)
+		for x in range(0, 32, 4):
+			Px.r(img, x, 0, 1, 32, c.darkened(0.2)); Px.r(img, x + 1, 0, 1, 32, c.lightened(0.18))
+		Px.r(img, 0, 15, 32, 1, c.darkened(0.25))
+		Px.dither(img, 20, 22, 9, 6, Color("b07a50"), 3)   # สนิมนิด ๆ
+		return img)
+
+static func planks(c: Color = Color("b98352")) -> ImageTexture:
+	return _c("planks_" + c.to_html(), func():
+		var img := Px.blank(32, 32)
+		img.fill(c)
+		for x in range(0, 32, 8):
+			Px.r(img, x, 0, 1, 32, c.darkened(0.3))
+			Px.r(img, x + 1, 0, 1, 32, c.lightened(0.1))
+		Px.p(img, 4, 6, c.darkened(0.35)); Px.p(img, 12, 21, c.darkened(0.35)); Px.p(img, 27, 12, c.darkened(0.35))
+		return img)
+
+static func concrete(c: Color = Color("c9ccd1")) -> ImageTexture:
+	return _c("concrete_" + c.to_html(), func():
+		var img := Px.blank(32, 32)
+		img.fill(c)
+		Px.noise(img, 0, 0, 32, 32, 0.04, 0.35, 3)
+		Px.r(img, 0, 31, 32, 1, c.darkened(0.12))
+		return img)
+
+## เสาไฟฟ้าคอนกรีตในหมู่บ้าน (มีโคมไฟกิ่ง) — on = เปิดไฟ
+static func power_pole(on: bool) -> ImageTexture:
+	return _c("pole_%s" % on, func():
+		var img := Px.blank(26, 100)
+		Px.r(img, 11, 6, 4, 94, Color("c9ccd1")); Px.r(img, 11, 6, 1, 94, Color("e6e8ec")); Px.r(img, 14, 6, 1, 94, Color("9aa0a8"))
+		Px.r(img, 3, 10, 20, 2, Color("6a6f78"))    # คานพาดสาย
+		for x in [4, 12, 20]:
+			Px.r(img, x, 8, 2, 2, Color("e8eef4"))  # ลูกถ้วย
+		Px.r(img, 15, 30, 8, 1, Color("4a5060"))    # กิ่งโคมไฟ
+		Px.r(img, 20, 30, 4, 3, Color("fff3c4") if on else Color("dfe6ee"))
+		Px.r(img, 6, 40, 5, 7, Color("7a8088"))     # หม้อแปลงเล็ก
+		Px.r(img, 9, 70, 8, 6, Color("f2d24a"))     # ป้ายเลขเสา
+		Px.r(img, 10, 72, 6, 1, Color("3a3a3a"))
+		return Px.outline(img, Color("3a3f4a")))
+
+static func banana() -> ImageTexture:
+	return _c("banana", func():
+		var img := Px.blank(36, 46)
+		Px.r(img, 16, 20, 4, 26, Color("8bb05a")); Px.r(img, 16, 20, 1, 26, Color("6d9145"))
+		var g := Color("5fae5a")
+		for leaf in [[18, 20, -1, -1], [18, 20, 1, -1], [18, 18, -1, 0], [18, 18, 1, 0], [18, 16, 0, -1]]:
+			for t in 14:
+				var x: int = leaf[0] + leaf[2] * t
+				var y: int = leaf[1] + leaf[3] * t + (t * t) / 18 * absi(leaf[2])
+				Px.r(img, x - 1, y - 1, 3, 3, g if t % 4 else g.lightened(0.15))
+		Px.ell(img, 22, 30, 2.5, 3.5, Color("7a3a5a"))   # ปลีกล้วย
+		return Px.outline(img, Color("2b3a2a")))
+
+## โอ่งน้ำมังกร
+static func water_jar() -> ImageTexture:
+	return _c("jar", func():
+		var img := Px.blank(18, 18)
+		Px.ell(img, 9, 10, 8, 7.5, Color("7a4a32"))
+		Px.ell(img, 9, 9, 6, 5, Color("93603e"))
+		Px.r(img, 4, 2, 10, 2, Color("5e3a26"))
+		Px.r(img, 6, 9, 5, 2, Color("e0b23a")); Px.p(img, 11, 8, Color("e0b23a"))   # ลายมังกร
+		return Px.outline(img, Color("2e1c12")))
+
+static func chicken(white: bool = false) -> ImageTexture:
+	return _c("chicken_%s" % white, func():
+		var img := Px.blank(12, 11)
+		var b := Color("f4f1e6") if white else Color("b8653f")
+		Px.ell(img, 5.5, 6, 4.5, 3.5, b)
+		Px.ell(img, 9, 3.5, 2, 2, b)
+		Px.p(img, 9, 1, Color("e0574f")); Px.p(img, 11, 4, Color("f2b23a")); Px.p(img, 9, 3, Color("1f1d27"))
+		Px.r(img, 1, 3, 2, 3, b.darkened(0.25))
+		Px.r(img, 4, 9, 1, 2, Color("f2b23a")); Px.r(img, 7, 9, 1, 2, Color("f2b23a"))
+		return Px.outline(img, Color("3a2a20")))
+
+static func thai_flag() -> ImageTexture:
+	return _c("thai_flag", func():
+		var img := Px.blank(27, 18)
+		var cols := [Color("d8343c"), Color("f6f7fa"), Color("2a3f8c"), Color("2a3f8c"), Color("f6f7fa"), Color("d8343c")]
+		for i in 6:
+			Px.r(img, 0, i * 3, 27, 3, cols[i])
+		return img)
+
+static func ambulance() -> ImageTexture:
+	return _c("ambulance", func():
+		var img := Px.blank(56, 30)
+		Px.r(img, 2, 6, 38, 18, Color("f6f7fa"))       # ตัวรถ
+		Px.r(img, 38, 11, 15, 13, Color("f6f7fa"))     # หัวรถ
+		Px.r(img, 41, 12, 10, 6, Color("8fc2e8"))      # กระจก
+		Px.r(img, 2, 16, 51, 2, Color("e0574f"))       # แถบแดง
+		Px.r(img, 14, 9, 8, 2, Color("e0574f")); Px.r(img, 17, 6, 2, 8, Color("e0574f"))   # กากบาท
+		Px.r(img, 12, 3, 4, 3, Color("e0574f")); Px.r(img, 18, 3, 4, 3, Color("3f86d6"))   # ไซเรน
+		Px.r(img, 2, 22, 51, 2, Color("c9d2de"))
+		for wx in [10, 42]:
+			Px.ell(img, wx, 25, 4, 4, Color("2a2a33")); Px.ell(img, wx, 25, 1.6, 1.6, Color("aab6c6"))
+		Px.r(img, 4, 8, 7, 6, Color("8fc2e8"))
+		return Px.outline(img, Color("3a4050")))
+
+static func motorbike(c: Color = Color("e0574f")) -> ImageTexture:
+	return _c("moto_" + c.to_html(), func():
+		var img := Px.blank(34, 22)
+		Px.ell(img, 7, 16, 5, 5, Color("2a2a33")); Px.ell(img, 27, 16, 5, 5, Color("2a2a33"))
+		Px.ell(img, 7, 16, 2, 2, Color("aab6c6")); Px.ell(img, 27, 16, 2, 2, Color("aab6c6"))
+		Px.r(img, 9, 9, 16, 5, c); Px.r(img, 11, 7, 9, 3, Color("2b2b35"))   # ตัวรถ + เบาะ
+		Px.r(img, 23, 4, 2, 9, Color("8a9aae")); Px.r(img, 21, 3, 6, 2, Color("2b2b35"))
+		Px.r(img, 25, 9, 4, 3, c.darkened(0.2))
+		return Px.outline(img, Color("23262f")))
+
+## แผงป้าย (ใช้เป็นป้ายจริงในฉาก แล้ววางตัวหนังสือทับ)
+static func board_face(c: Color, frame_c: Color) -> ImageTexture:
+	return _c("board_%s_%s" % [c.to_html(), frame_c.to_html()], func():
+		var img := Px.blank(32, 32)
+		img.fill(c)
+		Px.noise(img, 0, 0, 32, 32, 0.025, 0.3, 5)
+		return img)
+
+static func lantern(c: Color = Color("e0453a")) -> ImageTexture:
+	return _c("lantern_" + c.to_html(), func():
+		var img := Px.blank(10, 14)
+		Px.ell(img, 5, 7, 4.5, 5, c)
+		Px.r(img, 3, 1, 4, 1, Color("e0b23a")); Px.r(img, 3, 12, 4, 1, Color("e0b23a"))
+		Px.r(img, 4, 13, 2, 1, Color("e0b23a"))
+		Px.r(img, 2, 6, 6, 1, c.lightened(0.3))
+		return Px.outline(img, Color("4a1a1a")))
+
+static func plastic_table(c: Color = Color("e0574f")) -> ImageTexture:
+	return _c("ptable_" + c.to_html(), func():
+		var img := Px.blank(30, 18)
+		Px.r(img, 2, 4, 26, 3, Color("f6f7fa")); Px.r(img, 4, 7, 2, 10, Color("dfe6ee")); Px.r(img, 24, 7, 2, 10, Color("dfe6ee"))
+		Px.r(img, 0, 10, 6, 2, c); Px.r(img, 1, 12, 1, 5, c); Px.r(img, 5, 12, 1, 5, c)
+		Px.r(img, 24, 10, 6, 2, c); Px.r(img, 25, 12, 1, 5, c); Px.r(img, 29, 12, 1, 5, c)
+		Px.ell(img, 10, 3, 3, 1.4, Color("e8a05a")); Px.ell(img, 19, 3, 2, 1.2, Color("8fc2e8"))
+		return Px.outline(img, Color("3a2a20")))

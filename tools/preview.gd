@@ -1,0 +1,48 @@
+extends Node
+## ถ่ายภาพฉากเดียวแบบเร็ว (ใช้ตอนแต่งฉาก):
+## godot --path . -- --preview <dir> <scene> [place]   เช่น  -- --preview /tmp/p outside community
+## outside จะถ่าย 2 ภาพ: ตอนเช้า และตอนเย็น (หลังข้ามช่วงทำงาน)
+
+var main: Node
+
+
+func run(m: Node, dir: String, scene: String, place: String) -> void:
+	main = m
+	S.enabled = false
+	G.reset_all()
+	G.dressed = true
+	G.place = place
+	DirAccess.make_dir_recursive_absolute(dir)
+	var args := {}
+	if scene == "outside":
+		args = {"place": place}
+	elif scene == "dorm":
+		args = {"mode": place if place != "" else "morning"}
+	G.goto(scene, args)
+	await get_tree().create_timer(2.2).timeout
+	await _close_all()
+	await shot(dir, scene + "_" + place + "_a")
+	if scene == "outside":
+		main.current._skip_work()
+		await get_tree().create_timer(4.0).timeout
+		await _close_all()
+		await shot(dir, scene + "_" + place + "_b")
+	get_tree().quit()
+
+
+func _close_all() -> void:
+	var cur = main.current
+	for i in 12:
+		var d: Dialog = cur.get("dlg")
+		if d and d.visible and not d._waiting_choice:
+			d._click(); await get_tree().create_timer(0.05).timeout
+			d._click(); await get_tree().create_timer(0.1).timeout
+	if cur.has_signal("_pop_closed") and cur.busy > 0 and not cur.dlg.visible:
+		cur._pop_closed.emit(0)
+	await get_tree().create_timer(0.6).timeout
+
+
+func shot(dir: String, name: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
+	print("shot ", name)

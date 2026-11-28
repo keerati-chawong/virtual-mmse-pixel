@@ -282,7 +282,7 @@ func _show_calendar() -> void:
 			cv.add_child(t)
 		row.add_child(card)
 	var q := G.place_info()
-	var oname: String = "ชุดพยาบาล" if q.outfit == "nurse" else "ชุดนักศึกษา"
+	var oname: String = G.outfit_hint(G.quest())
 	v.add_child(UI.rich("[b]เควสวันนี้ (วัน%s):[/b] %s\n📍 ที่ [b]%s[/b]\n👗 ควรใส่ [b]%s[/b]" % [G.weekday(), q.task, q.full, oname], 19))
 	await popup("📅 ตารางสัปดาห์นี้", v, ["รับทราบ!"], 760)
 	_refresh()
@@ -355,7 +355,7 @@ func _wardrobe() -> void:
 	player.set_look(G.cur_look())
 	unlock()
 	var q := G.place_info()
-	if G.look.outfit != q.outfit:
+	if not G.outfit_ok(G.look.outfit, G.quest()):
 		await dlg.say("ฉัน", "อืม... วันนี้ต้องไป[b]%s[/b] ชุดนี้จะเหมาะไหมนะ? (เปลี่ยนได้ที่ตู้เสื้อผ้า)" % q.name, G.cur_look())
 	else:
 		await dlg.say("ฉัน", "เรียบร้อย! พร้อมออกไป[b]%s[/b]แล้ว ✔ ไปที่ประตูกันเลย" % q.name, G.cur_look(), "happy")
@@ -373,14 +373,13 @@ func _door() -> void:
 	if pick == "":
 		return
 	var q := G.quest()
-	var need: String = G.PLACES[pick].outfit
 	if pick != q:
 		var c := await dlg.choose("ฉัน", "เอ๊ะ ตารางวันนี้ต้องไป[b]%s[/b]นี่นา ... จะไป[b]%s[/b]แทนจริงเหรอ?" % [G.PLACES[q].name, G.PLACES[pick].name], ["ไปตามตารางดีกว่า", "ไปที่นี่แหละ"], me)
 		dlg.close()
 		if c == 0:
 			return
-	if G.look.outfit != need:
-		var nm := "ชุดพยาบาล" if need == "nurse" else "ชุดนักศึกษา"
+	if not G.outfit_ok(G.look.outfit, pick):
+		var nm := G.outfit_hint(pick)
 		var c2 := await dlg.choose("ฉัน", "ไป[b]%s[/b]ต้องใส่[b]%s[/b]นะ เดี๋ยวโดนอาจารย์ดุ!" % [G.PLACES[pick].name, nm], ["กลับไปเปลี่ยนชุด", "ไปแบบนี้แหละ"], me, "oh")
 		dlg.close()
 		if c2 == 0:

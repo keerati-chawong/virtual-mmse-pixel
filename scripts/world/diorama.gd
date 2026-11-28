@@ -188,6 +188,33 @@ func decal(t: Texture2D, pos: Vector3, ppm: float = 32.0, rot: float = 0.0) -> M
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
+## แผ่นฉากแบบไดโอรามา: ผิวบน + ขอบดินด้านข้าง (หนา thick)
+func island(sz: Vector2, center: Vector3, top: Material, thick: float = 0.6, side: Material = null) -> void:
+	box(Vector3(sz.x, thick, sz.y), Vector3(center.x, -thick * 0.5 - 0.03, center.z), side if side else mat(Tex.soil(), 32), false)
+	box(Vector3(sz.x, 0.06, sz.y), Vector3(center.x, -0.03, center.z), top, false)
+
+## หลังคาจั่ว (สันหลังคาตามแกน X) — w = ยาวตาม X, d = ลึกตาม Z, h = สูงจากชายคาถึงสัน
+func gable(pos: Vector3, w: float, d: float, h: float, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(d, h, w)
+	mi.mesh = pm
+	mi.material_override = m
+	mi.rotation_degrees.y = 90
+	mi.position = pos + Vector3(0, h * 0.5, 0)
+	world.add_child(mi)
+	return mi
+
+## ป้ายจริงในฉาก: แผ่นป้าย (กล่อง) + ตัวหนังสือวางตรงกลางแผ่น
+func board(text: String, pos: Vector3, sz: Vector2, face: Color, text_size: int = 16, posts: float = 0.0, frame_c: Color = Color("5a4030")) -> PanelContainer:
+	box(Vector3(sz.x + 0.1, sz.y + 0.1, 0.08), pos + Vector3(0, 0, -0.01), flat(frame_c), false)
+	box(Vector3(sz.x, sz.y, 0.1), pos, flat(face), false)
+	if posts > 0.0:
+		for px in [-sz.x * 0.42, sz.x * 0.42]:
+			box(Vector3(0.1, posts, 0.1), Vector3(pos.x + px, posts * 0.5, pos.z - 0.06), flat(frame_c), false)
+	var l := add_sign(text, pos + Vector3(0, 0, 0.06), text_size, Color.WHITE, "")
+	return l
+
 ## สไปรต์ตั้งตรง (ต้นไม้ โคมไฟ หมอน) — ฐานอยู่ที่ pos
 func prop(t: Texture2D, pos: Vector3, px: float = 0.03, billboard: bool = false) -> Sprite3D:
 	var s := Sprite3D.new()

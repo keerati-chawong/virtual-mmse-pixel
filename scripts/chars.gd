@@ -41,11 +41,44 @@ const HAIR_STYLES := [
 	{"id": "twin", "name": "แกละสองข้าง"},
 ]
 ## ชุดที่เลือกได้ในตู้เสื้อผ้า (ชุดนอนใส่ตอนตื่นนอนเท่านั้น)
+## fits = สถานที่ที่ใส่ชุดนี้ไปได้ (ชุดสครับ/เสื้อกั๊กเยี่ยมบ้าน มาจากร้านเสื้อผ้าในเดโมเวอร์ชันเก่า)
 const OUTFITS := [
-	{"id": "nurse", "name": "ชุดพยาบาล", "desc": "ขึ้นวอร์ด / ลงชุมชน"},
-	{"id": "student", "name": "ชุดนักศึกษา", "desc": "เรียนที่คณะ"},
-	{"id": "casual", "name": "ชุดเล่น", "desc": "วันว่าง เที่ยวเล่น"},
+	{"id": "nurse", "name": "ชุดพยาบาล", "desc": "ขาวขลิบน้ำเงิน มข.", "fits": ["hospital", "community"]},
+	{"id": "scrub_sky", "name": "สครับสีฟ้า", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_mint", "name": "สครับมิ้นต์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_pink", "name": "สครับชมพู", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_lilac", "name": "สครับลาเวนเดอร์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_gold", "name": "สครับสีทอง", "desc": "ขึ้นวอร์ด (ชุดพิเศษ)", "fits": ["hospital"]},
+	{"id": "comm_vest", "name": "เสื้อกั๊กเยี่ยมบ้าน", "desc": "ลงชุมชน", "fits": ["community"]},
+	{"id": "student", "name": "ชุดนักศึกษา", "desc": "เรียนที่คณะ", "fits": ["faculty"]},
+	{"id": "casual", "name": "ชุดเล่น", "desc": "วันว่าง เที่ยวเล่น", "fits": []},
+	{"id": "dress", "name": "เดรสชมพู", "desc": "เดินเล่น ไปตลาด", "fits": []},
 ]
+const SCRUBS := {
+	"scrub_sky": [Color("8cc8ee"), Color("6aa9d6")],
+	"scrub_mint": [Color("8fdcc2"), Color("67bc9f")],
+	"scrub_pink": [Color("f4abc4"), Color("dc87a5")],
+	"scrub_lilac": [Color("c3aef0"), Color("9f88d6")],
+	"scrub_gold": [Color("f1cf6a"), Color("d2a63e")],
+}
+## ของแต่งตัวเพิ่ม (จากเดโมเก่า) — "auto" = ตามชุด
+const HATS := [
+	{"id": "auto", "name": "ตามชุด"}, {"id": "none", "name": "ไม่สวม"}, {"id": "cap", "name": "หมวกพยาบาล"},
+	{"id": "scrub", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "name": "ที่คาดผมโบว์"}, {"id": "sun", "name": "หมวกปีกกว้าง"},
+]
+const SHOES := [
+	{"id": "auto", "name": "ตามชุด"}, {"id": "white", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "name": "หนังดำ"},
+	{"id": "sneaker", "name": "ผ้าใบสีฟ้า"}, {"id": "pink", "name": "หัวโตสีชมพู"},
+]
+const ACCS := [
+	{"id": "none", "name": "ไม่มี"}, {"id": "stetho", "name": "หูฟังแพทย์"}, {"id": "glasses", "name": "แว่นกรอบดำ"},
+]
+
+static func outfit_info(id: String) -> Dictionary:
+	for o in OUTFITS:
+		if o.id == id:
+			return o
+	return {"id": id, "name": id, "desc": "", "fits": []}
 
 const OUTL := Color("2a2438")
 const LASH := Color("2b1d18")
@@ -59,10 +92,10 @@ static var _cache := {}
 
 
 static func default_look() -> Dictionary:
-	return {"hair": "bun", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "nurse", "bottom": "skirt"}
+	return {"hair": "bun", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "nurse", "bottom": "skirt", "hat": "auto", "shoes": "auto", "acc": "none"}
 
 static func sig(l: Dictionary) -> String:
-	return "%s|%d|%d|%d|%s|%s" % [l.get("hair", "bun"), l.get("hair_c", 0), l.get("skin", 1), l.get("eyes", 0), l.get("outfit", "nurse"), l.get("bottom", "skirt")]
+	return "%s|%d|%d|%d|%s|%s|%s|%s|%s" % [l.get("hair", "bun"), l.get("hair_c", 0), l.get("skin", 1), l.get("eyes", 0), l.get("outfit", "nurse"), l.get("bottom", "skirt"), l.get("hat", "auto"), l.get("shoes", "auto"), l.get("acc", "none")]
 
 
 static func frame(look: Dictionary, dir: String = "down", f: int = 0) -> ImageTexture:
@@ -92,6 +125,13 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 	var outfit: String = l.get("outfit", "nurse")
 	var bottom: String = l.get("bottom", "skirt")
 	var o := _outfit_colors(outfit, bottom)
+	_apply_shoes(o, l.get("shoes", "auto"))
+	var hat: String = l.get("hat", "auto")
+	if hat == "auto":
+		hat = "cap" if o.get("cap", false) else "none"
+	if o.get("helmet", false):
+		hat = "none"
+	var acc: String = l.get("acc", "none")
 	var hair := {"c": hc.c, "hi": hc.hi, "sh": (hc.c as Color).darkened(0.32)}
 
 	_hair_back(img, style, dir, hair)
@@ -100,9 +140,16 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 	_head(img, dir, skin)
 	if dir != "up":
 		_face(img, dir, skin, eye, expr)
+	if acc == "stetho":
+		_stetho(img, dir)
 	_hair_front(img, style, dir, hair)
-	if o.get("cap", false):
-		_cap(img, dir)
+	if acc == "glasses" and dir != "up":
+		_glasses(img, dir)
+	match hat:
+		"cap": _cap(img, dir)
+		"scrub": _scrub_cap(img, dir)
+		"band": _band(img, dir)
+		"sun": _sun_hat(img, dir)
 	if o.get("helmet", false):
 		_helmet(img, dir)
 	img = Px.outline(img, OUTL)
@@ -135,20 +182,53 @@ static func _outfit_colors(outfit: String, bottom: String) -> Dictionary:
 			return {"top": Color("e85d4a"), "top_sh": Color("c64535"), "trim": Color("fbe3c8"), "sleeve": "short", "apron": true,
 				"bottom": "pants", "low": Color("3b3f52"), "low_sh": Color("2a2d3c"), "legs": "skin",
 				"shoe": Color("6b4a35"), "shoe_sh": Color("4c3324")}
+		"elder":   # ยายในชุมชน: เสื้อลายดอก + ผ้าถุง
+			return {"top": Color("c9a0dc"), "top_sh": Color("a982c0"), "trim": Color("f6e9fb"), "sleeve": "short", "dots": true,
+				"bottom": "skirt", "low": Color("6a4a8a"), "low_sh": Color("4e3468"), "legs": "skin",
+				"shoe": Color("8a5a44"), "shoe_sh": Color("6a4030")}
+		"patient":   # ชุดผู้ป่วย
+			return {"top": Color("a8d8cf"), "top_sh": Color("82bcb1"), "trim": Color("e6f6f3"), "sleeve": "short",
+				"bottom": "pants", "low": Color("a8d8cf"), "low_sh": Color("82bcb1"), "legs": "skin",
+				"shoe": Color("8fa3b4"), "shoe_sh": Color("6f8394")}
+		"comm_vest":
+			return {"top": WHITE, "top_sh": WHITE_SH, "trim": Color("2e9a62"), "sleeve": "short", "vest": Color("2e9a62"),
+				"bottom": bottom, "low": Color("2c3a55"), "low_sh": Color("1f2a40"), "legs": "skin",
+				"shoe": Color("f4f7fb"), "shoe_sh": Color("bfcad8"), "collar": WHITE_SH}
 		"dress":
 			return {"top": Color("f3a6c0"), "top_sh": Color("d9849f"), "trim": Color("fff0f5"), "sleeve": "short",
 				"bottom": "skirt", "low": Color("f3a6c0"), "low_sh": Color("d9849f"), "legs": "skin",
 				"shoe": Color("8a5a44"), "shoe_sh": Color("6a4030")}
+	if SCRUBS.has(outfit):
+		var sc: Array = SCRUBS[outfit]
+		return {"top": sc[0], "top_sh": sc[1], "trim": (sc[0] as Color).lightened(0.3), "sleeve": "short", "vneck": true, "pocket": true,
+			"bottom": "pants" if bottom == "pants" else "skirt", "low": sc[0], "low_sh": sc[1], "legs": "sock", "sock": WHITE,
+			"shoe": Color("f4f7fb"), "shoe_sh": Color("bfcad8")}
 	return _outfit_colors("casual", bottom)
+
+
+static func _apply_shoes(o: Dictionary, id: String) -> void:
+	match id:
+		"white":
+			o.shoe = Color("f4f7fb"); o.shoe_sh = Color("bfcad8")
+		"black":
+			o.shoe = Color("2a2a33"); o.shoe_sh = Color("15151b")
+		"sneaker":
+			o.shoe = Color("6fb3ea"); o.shoe_sh = Color("f6f7fa")
+		"pink":
+			o.shoe = Color("f39bbd"); o.shoe_sh = Color("d4789b")
 
 
 static func _head(img: Image, dir: String, s: Dictionary) -> void:
 	var cx := 12.0 if dir != "side" else 12.5
+	# คอ: เล็ก ๆ ตรงกลาง ใต้คางเป็นเงา (เดิมเป็นแถบกว้างเต็มหน้า ดูเหมือนคางเหลี่ยม)
+	var nx := 10 if dir != "side" else 11
+	var nw := 4 if dir != "side" else 3
+	Px.r(img, nx, 16, nw, 3, s.c)
+	Px.r(img, nx, 16, nw, 2, s.sh if dir != "up" else s.c)
 	Px.ell(img, cx, 11.0, 6.7, 6.5, s.c)
-	# เงาใต้คาง
-	for x in range(7, 18):
-		Px.p(img, x, 17, s.sh)
-	Px.r(img, 10, 17, 4, 2, s.sh)
+	if dir != "up":
+		# เงาคางบาง ๆ ให้คางมน
+		Px.r(img, int(cx) - 2, 17, 4 if dir != "side" else 3, 1, s.sh)
 	if dir == "side":
 		Px.p(img, 19, 13, s.c)   # จมูก
 		Px.p(img, 19, 12, s.c)
@@ -202,11 +282,15 @@ static func _torso(img: Image, dir: String, f: int, s: Dictionary, o: Dictionary
 		Px.r(img, ax, 19 + sleeve_len, 1, 10 - sleeve_len, s.sh)
 		for y in range(19, 29):
 			Px.p(img, ax - 1, y, sh.darkened(0.25))   # เส้นแบ่งแขนกับลำตัว
+		if o.has("vest"):
+			Px.r(img, 9, 19, 7, 9, o.vest)
+			Px.r(img, 9, 19, 1, 9, (o.vest as Color).darkened(0.25))
 		if o.get("belt", false):
 			Px.r(img, 9, 27, 7, 1, Color("2b2b35"))
 		return
 	# หน้าตรง / หันหลัง
 	Px.r(img, 7, 18, 10, 11, top)
+	Px.p(img, 7, 18, Color(0, 0, 0, 0)); Px.p(img, 16, 18, Color(0, 0, 0, 0))   # ไหล่มน
 	Px.r(img, 7, 27, 10, 2, sh)
 	Px.r(img, 16, 19, 1, 9, sh)
 	if dir == "down":
@@ -236,6 +320,19 @@ static func _torso(img: Image, dir: String, f: int, s: Dictionary, o: Dictionary
 			Px.r(img, 9, 20, 6, 1, Color("e6c9a8"))
 		if o.get("helmet", false):
 			Px.r(img, 11, 19, 2, 9, Color("e8f6ec"))
+		if o.get("vneck", false):
+			Px.p(img, 11, 19, s.c); Px.p(img, 12, 19, s.c); Px.p(img, 11, 20, sh); Px.p(img, 12, 20, sh)
+			Px.p(img, 10, 18, sh); Px.p(img, 13, 18, sh)
+		if o.get("pocket", false):
+			Px.r(img, 13, 22, 3, 2, sh); Px.p(img, 14, 21, Color("2b6fd0"))   # กระเป๋าเสื้อ + ปากกา
+	if o.has("vest"):
+		var vc: Color = o.vest
+		Px.r(img, 7, 19, 3, 9, vc); Px.r(img, 14, 19, 3, 9, vc.darkened(0.12 if dir == "down" else 0.0))
+		if dir == "up":
+			Px.r(img, 7, 19, 10, 9, vc)
+			Px.r(img, 9, 21, 6, 2, Color("f4f7fb"))   # แถบชื่อด้านหลัง
+		else:
+			Px.p(img, 8, 22, Color("f4f7fb")); Px.p(img, 15, 22, Color("e0b23a"))
 	if o.get("belt", false):
 		Px.r(img, 7, 27, 10, 1, Color("2b2b35"))
 		if dir == "down":
@@ -324,6 +421,66 @@ static func _cap(img: Image, dir: String) -> void:
 	Px.r(img, x0 + 1, 1, 6, 1, WHITE)
 	if dir == "down":
 		Px.p(img, x0 + 3, 2, WHITE_SH); Px.p(img, x0 + 4, 2, WHITE_SH)
+
+
+static func _scrub_cap(img: Image, dir: String) -> void:
+	# หมวกคลุมผมผ้าสีฟ้าลายจุด
+	var c := Color("7fb8e6")
+	for y in range(2, 10):
+		for x in range(4, 21):
+			var nx := (x + 0.5 - 12.0) / 7.6
+			var ny := (y + 0.5 - 9.0) / 7.0
+			if nx * nx + ny * ny <= 1.0:
+				Px.p(img, x, y, c)
+	Px.r(img, 5, 8, 15 if dir != "side" else 9, 1, c.darkened(0.2))
+	for pt in [Vector2i(8, 4), Vector2i(12, 3), Vector2i(15, 5), Vector2i(10, 6), Vector2i(17, 7), Vector2i(6, 7)]:
+		Px.p(img, pt.x, pt.y, Color.WHITE)
+	if dir == "side":
+		Px.r(img, 3, 7, 3, 2, c.darkened(0.2))   # ปมผูกด้านหลัง
+
+
+static func _band(img: Image, dir: String) -> void:
+	var c := Color("f07aa6")
+	if dir == "side":
+		Px.r(img, 9, 4, 3, 1, c); Px.r(img, 11, 5, 2, 3, c)
+		Px.r(img, 5, 3, 3, 3, c); Px.p(img, 6, 4, c.darkened(0.25))
+		return
+	Px.r(img, 6, 6, 12, 1, c)
+	Px.p(img, 5, 7, c); Px.p(img, 18, 7, c)
+	# โบว์
+	Px.r(img, 14, 3, 2, 3, c); Px.r(img, 17, 3, 2, 3, c); Px.p(img, 16, 4, c.darkened(0.25))
+
+
+static func _sun_hat(img: Image, dir: String) -> void:
+	var c := Color("e9cf8a")
+	var sh := Color("c9aa62")
+	Px.ell(img, 12, 6.0, 5.0, 3.6, c)
+	Px.r(img, 1, 7, 22, 2, c)
+	Px.r(img, 1, 8, 22, 1, sh)
+	Px.r(img, 7, 6, 10, 1, Color("e46a5a"))   # ริบบิ้น
+
+
+static func _stetho(img: Image, dir: String) -> void:
+	var g := Color("4a5160")
+	if dir == "side":
+		Px.r(img, 13, 18, 1, 6, g); Px.p(img, 14, 24, Color("c9d2de"))
+		return
+	if dir == "up":
+		Px.r(img, 9, 18, 6, 1, g)
+		return
+	Px.p(img, 9, 18, g); Px.p(img, 14, 18, g)
+	Px.r(img, 9, 19, 1, 4, g); Px.r(img, 14, 19, 1, 3, g)
+	Px.p(img, 10, 23, g); Px.r(img, 9, 23, 2, 2, Color("c9d2de"))   # หัวฟัง
+
+
+static func _glasses(img: Image, dir: String) -> void:
+	var k := Color("22202a")
+	if dir == "side":
+		Px.r(img, 14, 11, 4, 1, k); Px.p(img, 14, 12, k); Px.p(img, 17, 12, k); Px.r(img, 11, 11, 3, 1, k)
+		return
+	for ex: int in [7, 13]:
+		Px.r(img, ex, 11, 4, 1, k); Px.p(img, ex, 12, k); Px.p(img, ex + 3, 12, k); Px.r(img, ex, 13, 4, 1, k)
+	Px.p(img, 11, 12, k); Px.p(img, 12, 12, k)
 
 
 static func _helmet(img: Image, dir: String) -> void:
@@ -466,6 +623,12 @@ static func aoey() -> Dictionary:   # เอย
 
 static func namnao() -> Dictionary:  # น้ำหนาว
 	return {"hair": "long", "hair_c": 0, "skin": 0, "eyes": 1, "outfit": "nurse", "bottom": "skirt"}
+
+static func elder() -> Dictionary:   # ยายในชุมชน
+	return {"hair": "bun", "hair_c": 6, "skin": 2, "eyes": 0, "outfit": "elder", "bottom": "skirt", "hat": "none"}
+
+static func patient() -> Dictionary:   # ตาผู้ป่วยหน้าโรงพยาบาล
+	return {"hair": "short", "hair_c": 6, "skin": 3, "eyes": 1, "outfit": "patient", "bottom": "pants", "hat": "none"}
 
 static func rider() -> Dictionary:
 	return {"hair": "short", "hair_c": 0, "skin": 3, "eyes": 1, "outfit": "rider", "bottom": "pants"}

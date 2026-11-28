@@ -59,6 +59,12 @@ func _ready() -> void:
 		print("CHECK DONE")
 		get_tree().quit()
 		return
+	if args.has("--preview"):
+		var i := args.find("--preview")
+		var pv = load("res://tools/preview.gd").new()
+		add_child(pv)
+		pv.run.call_deferred(self, args[i + 1], args[i + 2], args[i + 3] if args.size() > i + 3 else "")
+		return
 	if args.has("--keytest"):
 		var kt = load("res://tools/keytest.gd").new()
 		add_child(kt)
