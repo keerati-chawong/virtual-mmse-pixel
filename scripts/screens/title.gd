@@ -9,7 +9,7 @@ var _f := 0
 func _ready() -> void:
 	var sky := TextureRect.new()
 	sky.texture = Px.cached("title_sky", func(): return _sky())
-	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

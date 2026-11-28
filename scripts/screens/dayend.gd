@@ -4,7 +4,7 @@ extends Control
 func _ready() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color("161a30")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var stars := TextureRect.new()
 	stars.texture = Px.cached("night_stars", func():
@@ -15,14 +15,14 @@ func _ready() -> void:
 			Px.p(img, rng.randi_range(0, 319), rng.randi_range(0, 179), Color(1, 0.95, 0.8, rng.randf_range(0.3, 1.0)))
 		Px.ell(img, 270, 34, 12, 12, Color("fff3c4")); Px.ell(img, 276, 30, 10, 10, Color(0, 0, 0, 0))
 		return img)
-	stars.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stars.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stars.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	stars.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	stars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(stars)
 
 	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
 	var p := UI.frame("panel", 26)
 	p.custom_minimum_size.x = 640

@@ -311,7 +311,7 @@ func _shower() -> void:
 func _steam_overlay() -> Control:
 	var c := ColorRect.new()
 	c.color = Color(0.85, 0.93, 1.0, 0.92)
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.visible = false
 	add_child(c)
@@ -401,10 +401,10 @@ func _pick_destination() -> String:
 	lock()
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.add_child(cc)
 	var p := UI.frame("panel", 22)
 	cc.add_child(p)
@@ -423,7 +423,7 @@ func _pick_destination() -> String:
 		b.add_theme_stylebox_override("hover", UI.tbox("choice_hover", 12))
 		b.add_theme_stylebox_override("pressed", UI.tbox("btn_press", 12))
 		var bv := UI.vbox(6)
-		bv.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		bv.offset_left = 14; bv.offset_right = -14; bv.offset_top = 12; bv.offset_bottom = -12
 		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(bv)

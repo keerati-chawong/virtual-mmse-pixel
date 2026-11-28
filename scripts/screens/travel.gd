@@ -47,7 +47,7 @@ func setup(args: Dictionary) -> void:
 func _ready() -> void:
 	bg = TextureRect.new()
 	bg.texture = Px.cached("travel_%s_%s" % [to, tod], func(): return _scene())
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
