@@ -2,7 +2,7 @@ class_name UI
 extends RefCounted
 ## ธีมและตัวช่วยสร้าง UI แบบเกม pixel — กรอบ 9-slice, ปุ่มนูนมีเสียง, หัวข้อมีขอบตัวอักษร
 
-const BG := Color("1b2d45")
+const BG := Color("dcecf7")
 const SURFACE := Color("f4f8fb")
 const SURFACE_2 := Color("e8f0f6")
 const INK := Color("13233a")
@@ -19,7 +19,7 @@ const WARN := Color("d9822b")
 const WARN_SOFT := Color("fbecd8")
 const LILAC := Color("7b6ba8")
 const GOLD := Color("ffd34d")
-const DIALOG_TEXT := Color("f4f8fb")
+const DIALOG_TEXT := Color("13233a")   # ตัวหนังสือบนกล่องสีสว่าง
 const PAPER_INK := Color("3e2a1c")
 
 static var font_body: FontFile
@@ -33,6 +33,11 @@ static func load_fonts() -> void:
 	font_body = load("res://assets/fonts/IBMPlexSansThai-Regular.ttf")
 	font_bold = load("res://assets/fonts/IBMPlexSansThai-SemiBold.ttf")
 	font_head = load("res://assets/fonts/BaiJamjuree-Bold.ttf")
+	# ฟอนต์สำรองสำหรับสัญลักษณ์ (★ ▶ ✔) และอีโมจิ (🪙 🏆 👗) — เวอร์ชันเว็บไม่มีฟอนต์ระบบให้ยืม
+	var sym: FontFile = load("res://assets/fonts/DejaVuSans-Symbols.ttf")
+	var emo: FontFile = load("res://assets/fonts/NotoColorEmoji-Subset.ttf")
+	for f in [font_body, font_bold, font_head]:
+		f.fallbacks = [sym, emo]
 
 
 ## กรอบสีเรียบ (ใช้กับแถวเล็ก ๆ)
@@ -191,9 +196,9 @@ static func btn(text: String, cb: Callable = Callable(), kind: String = "", size
 			b.add_theme_stylebox_override("pressed", tbox("choice_hover", 8))
 			b.add_theme_stylebox_override("disabled", tbox("choice", 8))
 			b.add_theme_color_override("font_color", DIALOG_TEXT)
-			b.add_theme_color_override("font_hover_color", GOLD)
-			b.add_theme_color_override("font_pressed_color", GOLD)
-			b.add_theme_color_override("font_disabled_color", Color("7f93a8"))
+			b.add_theme_color_override("font_hover_color", BRAND)
+			b.add_theme_color_override("font_pressed_color", BRAND)
+			b.add_theme_color_override("font_disabled_color", Color("8da3b5"))
 		_:
 			_btn_style(b, "btn_light", "slot_on", INK, INK, 12)
 	b.mouse_entered.connect(func():
@@ -277,35 +282,3 @@ static func clear(n: Node) -> void:
 	for c in n.get_children():
 		c.queue_free()
 
-## ฉากหลังสำหรับหน้าเมนู (ภาพนอกโรงพยาบาล ขยายแบบ pixel) + เมฆลอย
-static func backdrop(dim: float = 0.35) -> Control:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.clip_contents = true
-	var t := TextureRect.new()
-	t.texture = Px.cached("ext_bg", func(): return Art.hospital_exterior())
-	t.set_anchors_preset(Control.PRESET_FULL_RECT)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(t)
-	for i in 3:
-		var c := TextureRect.new()
-		c.texture = Px.cached("cloud_%d" % i, func(): return Art.cloud(40 + i * 12))
-		c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		c.size = c.texture.get_size() * 4
-		c.position = Vector2(200 + i * 420, 40 + i * 50)
-		c.modulate.a = 0.9
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(c)
-		var tw := c.create_tween().set_loops()
-		tw.tween_property(c, "position:x", -300.0, 50.0 + i * 15).from(1400.0 + i * 100)
-	var shade := ColorRect.new()
-	shade.color = Color(0.06, 0.1, 0.18, dim)
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
-	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(shade)
-	return root
