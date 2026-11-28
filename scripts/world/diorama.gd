@@ -37,6 +37,7 @@ var post: ShaderMaterial
 
 func _ready() -> void:
 	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE   # ให้คลิกผ่านไปถึง _unhandled_input (คลิกพื้น/สิ่งของ)
 	container = SubViewportContainer.new()
 	container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	container.stretch = true
