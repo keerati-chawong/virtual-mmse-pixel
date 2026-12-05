@@ -12,16 +12,17 @@ const W := 64.0      # ความกว้างพื้นทั้งฉา
 
 func setup(args: Dictionary) -> void:
 	place = args.get("place", G.place if G.place != "" else "hospital")
+	phase = args.get("phase", "work")
 
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 8 * 60)
 	env.background_color = Color("9fd3f0")
 	env.ambient_light_color = Color("eef4ff")
-	env.ambient_light_energy = 0.34
-	env.adjustment_contrast = 1.1
+	env.ambient_light_energy = 0.46
+	env.adjustment_contrast = 1.05
 	env.adjustment_saturation = 1.1
-	env.tonemap_exposure = 0.82
+	env.tonemap_exposure = 0.96
 	env.glow_enabled = false
 	sun.light_energy = 0.72
 	sun.rotation_degrees = Vector3(-50, -30, 0)
@@ -52,6 +53,7 @@ func build() -> void:
 	skip_btn.offset_right = -18
 	skip_btn.offset_bottom = -18
 	hud.add_child(skip_btn)
+	skip_btn.visible = phase == "work"
 	_refresh()
 
 
@@ -133,7 +135,7 @@ func _bldg(pos: Vector3, sz: Vector3, wall: Color, glass: Color, roof_c: Color =
 
 
 func _hospital() -> void:
-	env.tonemap_exposure = 0.74
+	env.tonemap_exposure = 0.9
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
@@ -357,7 +359,7 @@ func _community_outskirts() -> void:
 
 
 func _faculty() -> void:
-	env.tonemap_exposure = 0.74
+	env.tonemap_exposure = 0.9
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	var fm := mat(Tex.facade(Color("ebe2d2"), Color("8fb6d6")), 32)
@@ -415,7 +417,7 @@ func _refresh() -> void:
 	var info := G.place_info(place)
 	if phase == "work":
 		hudc.set_quest("%s %s" % [info.icon, info.name], info.task, [
-			["ช่วงทำงาน (กำลังพัฒนา — ข้ามได้)", false],
+			["ช่วงทำงาน: ประเมิน MMSE (เข้าอาคาร)" if place != "faculty" else "ช่วงทำงาน (กำลังพัฒนา — ข้ามได้)", false],
 			["เลิกงานตอนเย็น", false],
 		])
 	else:
@@ -432,6 +434,15 @@ func after_build() -> void:
 	tw.tween_method(func(v): post.set_shader_parameter("fade", v), 1.0, 0.0, 0.9)
 	await tw.finished
 	unlock()
+	if phase == "evening":
+		# กลับมาจากการประเมิน MMSE → เป็นตอนเย็นแล้ว
+		G.time_min = maxi(G.time_min, 17 * 60)
+		_evening_look(false)
+		_refresh()
+		await dlg.say("ฉัน", "เย็นแล้ว~ ประเมินเสร็จเรียบร้อย เหนื่อยแต่ได้เรียนรู้เยอะเลย 😮‍💨", G.cur_look())
+		dlg.close()
+		await _friends_arrive()
+		return
 	var info := G.place_info(place)
 	var me := G.cur_look()
 	var line := "ถึง[b]%s[/b]แล้ว! ✨" % info.full
@@ -447,10 +458,77 @@ func after_build() -> void:
 func _work_card() -> void:
 	var info := G.place_info(place)
 	var v := UI.vbox(8)
-	v.add_child(UI.rich("[b]%s[/b]\n\nฉากช่วงทำงานจะลงรายละเอียดในเวอร์ชันถัดไป (เช่น ประเมิน MMSE กับผู้ป่วย/ผู้สูงอายุ)\nตอนนี้กด [b]ข้ามไปตอนเย็น[/b] ได้เลย หรือจะเดินดูรอบ ๆ ก่อนก็ได้" % info.task, 18))
-	var r := await popup("🚧 ช่วงทำงาน — กำลังพัฒนา", v, ["เดินดูรอบ ๆ ก่อน", "ข้ามไปตอนเย็น ▶"], 640)
+	if place == "faculty":
+		v.add_child(UI.rich("[b]%s[/b]\n\nฉากช่วงทำงานที่คณะจะลงรายละเอียดในเวอร์ชันถัดไป\nตอนนี้กด [b]ข้ามไปตอนเย็น[/b] ได้เลย หรือจะเดินดูรอบ ๆ ก่อนก็ได้" % info.task, 20))
+		var r0 := await popup("🚧 ช่วงทำงาน — กำลังพัฒนา", v, ["เดินดูรอบ ๆ ก่อน", "ข้ามไปตอนเย็น ▶"], 660)
+		if r0 == 1:
+			await _skip_work()
+		return
+	var where := "ข้างเตียงผู้ป่วยในหอผู้ป่วยอายุรกรรม" if place == "hospital" else "ใต้ถุนบ้านผู้สูงอายุ (ออกเยี่ยมบ้านกับ อสม.)"
+	v.add_child(UI.rich("[b]%s[/b]\n\nวันนี้ได้รับมอบหมายให้ประเมิน [b]MMSE[/b] %s\nเลือกระดับความยาก แล้วระบบจะสุ่มเคสให้ 1 ใน 3 เคส" % [info.task, where], 20))
+	var r := await popup("🩺 ช่วงทำงาน", v, ["เดินดูรอบ ๆ ก่อน", "ข้ามไปตอนเย็น ▶", "เริ่มประเมิน MMSE ▶"], 760)
 	if r == 1:
 		await _skip_work()
+	elif r == 2:
+		await _mmse_picker()
+
+
+## เลือกความยาก → เลือกโหมด → สุ่มเคส → เข้าฉากประเมิน
+func _mmse_picker() -> void:
+	var v := UI.vbox(10)
+	v.add_child(UI.rich("เลือกระดับความยาก — ยิ่งยาก ผู้ป่วยยิ่งสับสน ตอบช้า และได้เหรียญมากขึ้น", 20))
+	var labels := []
+	for d in D.DIFFS:
+		var row := UI.hbox(10)
+		var chip := UI.label("  %s  " % d.t, 20, Color.WHITE, true)
+		var bg := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = d.tint
+		sb.set_corner_radius_all(6)
+		bg.add_theme_stylebox_override("panel", sb)
+		bg.add_child(chip)
+		bg.custom_minimum_size.x = 120
+		row.add_child(bg)
+		row.add_child(UI.wrap(UI.label("%s   🪙 ×%.1f" % [d.desc, d.coin_x], 19)))
+		v.add_child(row)
+		labels.append(d.t)
+	labels.push_front("ยกเลิก")
+	var r := await popup("🎚 ระดับความยาก", v, labels, 820)
+	if r == 0:
+		return
+	var diff: String = D.DIFFS[r - 1].k
+	var mv := UI.vbox(8)
+	mv.add_child(UI.rich("[b]ประเมินเต็มชุด[/b] — ครบ 11 ข้อ (30 คะแนน) แล้วแปลผล\n[b]ฝึกข้อ 1–2[/b] — ถามวัน-เวลา และสถานที่ทีละข้อย่อย (10 คะแนน) ใช้เวลาสั้น", 20))
+	var m := await popup("📝 รูปแบบการประเมิน", mv, ["ยกเลิก", "ฝึกข้อ 1–2", "ประเมินเต็มชุด"], 760)
+	if m == 0:
+		return
+	var mode := "orient" if m == 1 else "full"
+	var case_k := M.draw_case(diff)
+	while true:
+		var sc := D.scenario(case_k)
+		var cv := UI.vbox(8)
+		var setting := "comm" if place == "community" else "hosp"
+		cv.add_child(UI.rich("🎲 สุ่มได้เคส [b]%s อายุ %d ปี[/b]  ·  ระดับ[b]%s[/b]\n[i]%s[/i]" % [sc.name, sc.age, D.diff_of(diff).t, sc.short], 20))
+		var st := UI.rich(D.story_of(sc, setting), 18)
+		var scroll := ScrollContainer.new()
+		scroll.custom_minimum_size = Vector2(0, 260)
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.add_child(st)
+		cv.add_child(scroll)
+		var c := await popup("📋 เคสวันนี้", cv, ["ยกเลิก", "🎲 สุ่มเคสใหม่", "เริ่มประเมิน ▶"], 820)
+		if c == 0:
+			return
+		if c == 1:
+			case_k = M.draw_case(diff, case_k)
+			continue
+		break
+	M.start(place, diff, case_k, mode)
+	skip_btn.visible = false
+	lock()
+	var tw := create_tween()
+	tw.tween_method(func(f): post.set_shader_parameter("fade", f), 0.0, 1.0, 0.6)
+	await tw.finished
+	G.goto("assess", {"place": place})
 
 
 func on_item(id: String) -> void:
@@ -495,13 +573,7 @@ func _skip_work() -> void:
 	tw.tween_property(env, "ambient_light_color", Color("ffd2b8"), 3.0)
 	tw.tween_property(env, "ambient_light_energy", 0.42, 3.0)
 	await tw.finished
-	for l in lamps:
-		if l.get_meta("kind", "lamp") == "pole":
-			l.texture = Tex.power_pole(true)
-			omni(l.position + Vector3(0.45, 3.4, 0.3), Color("ffd08a"), 1.0, 3.5)
-		else:
-			l.texture = Tex.lamp_post(true)
-			omni(l.position + Vector3(0, 3.3, 0.3), Color("ffd08a"), 1.0, 3.5)
+	_evening_look(true)
 	cap.queue_free()
 	G.add_mood(-8)
 	unlock()
@@ -509,6 +581,28 @@ func _skip_work() -> void:
 	await dlg.say("ฉัน", "เย็นแล้ว~ เหนื่อยแต่ได้เรียนรู้เยอะเลย 😮‍💨 [color=#e0577a]พลังใจ -8[/color]", G.cur_look())
 	dlg.close()
 	await _friends_arrive()
+
+
+## แสงตอนเย็น + เปิดไฟถนน (animated = เรียกหลัง tween แล้ว ไม่ต้องตั้งแสงซ้ำ)
+func _evening_look(animated: bool) -> void:
+	phase = "evening"
+	skip_btn.visible = false
+	set_quest("entrance", false)
+	if not animated:
+		sun.light_color = Color("ffb27a")
+		sun.rotation_degrees = Vector3(-20, 38, 0)
+		sun.light_energy = 0.95
+		env.background_color = Color("f2a27e")
+		env.ambient_light_color = Color("ffd2b8")
+		env.ambient_light_energy = 0.42
+		G.changed.emit()
+	for l in lamps:
+		if l.get_meta("kind", "lamp") == "pole":
+			l.texture = Tex.power_pole(true)
+			omni(l.position + Vector3(0.45, 3.4, 0.3), Color("ffd08a"), 1.0, 3.5)
+		else:
+			l.texture = Tex.lamp_post(true)
+			omni(l.position + Vector3(0, 3.3, 0.3), Color("ffd08a"), 1.0, 3.5)
 
 
 func _friends_arrive() -> void:

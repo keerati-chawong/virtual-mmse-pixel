@@ -994,3 +994,86 @@ static func shopfront(c: Color, awn: Color, night: bool = false) -> ImageTexture
 		for x in range(3, 29, 4):
 			Px.r(img, x, 19, 1, 13, Color("8a7a70") if not night else Color("e0c080"))
 		return img)
+
+
+# ============================================================
+# MMSE: เหรียญตรา Achievement ชั่วคราว · รูปห้าเหลี่ยมที่ผู้ป่วยวาด · ปฏิทิน ก.ค. 2569 · หน้าต่างฝนตก
+# ============================================================
+static func ach_badge(id: String, locked: bool = false) -> ImageTexture:
+	return _c("ach_%s_%s" % [id, locked], func():
+		var img := Px.blank(32, 32)
+		var hue := float(abs(id.hash()) % 360) / 360.0
+		var base := Color.from_hsv(hue, 0.45, 0.95) if not locked else Color("c3cfdb")
+		var dark := base.darkened(0.3)
+		Px.r(img, 9, 22, 5, 9, Color("d8453b") if not locked else Color("9aa8b4"))
+		Px.r(img, 18, 22, 5, 9, Color("2f6fb8") if not locked else Color("9aa8b4"))
+		Px.ell(img, 16, 14, 12, 12, dark)
+		Px.ell(img, 16, 14, 10.5, 10.5, base)
+		Px.ell(img, 16, 14, 7.5, 7.5, base.lightened(0.25))
+		Px.ell(img, 13, 10, 2.5, 2, Color(1, 1, 1, 0.7))
+		if locked:
+			Px.r(img, 13, 13, 6, 5, Color("7b8a99")); Px.r(img, 14, 10, 4, 3, Color("7b8a99")); Px.r(img, 15, 11, 2, 2, base)
+		return Px.outline(img, Color("2a2438")))
+
+static func penta_drawing(kind: String) -> ImageTexture:
+	return _c("pd_" + kind, func():
+		var img := Px.blank(64, 36)
+		Px.r(img, 0, 0, 64, 36, Color("fdfcf8"))
+		var a := [Vector2i(4, 16), Vector2i(16, 6), Vector2i(28, 16), Vector2i(24, 30), Vector2i(8, 30)]
+		var off: Vector2i = {"good": Vector2i(16, 0), "shaky": Vector2i(16, 0), "far": Vector2i(32, 0), "corner": Vector2i(24, 3), "quad": Vector2i(16, 0)}.get(kind, Vector2i(16, 0))
+		_poly(img, a, Vector2i.ZERO, kind == "shaky")
+		if kind == "quad":
+			_poly(img, [Vector2i(4, 16), Vector2i(16, 6), Vector2i(24, 30), Vector2i(8, 30)], off, false)
+		else:
+			_poly(img, a, off, kind == "shaky")
+		return img)
+
+static func _poly(img: Image, pts: Array, off: Vector2i, shaky: bool) -> void:
+	var c := Color("3e3128")
+	for i in pts.size():
+		var a: Vector2i = pts[i] + off
+		var b: Vector2i = pts[(i + 1) % pts.size()] + off
+		if shaky:
+			var m := (a + b) / 2 + Vector2i(1, -1)
+			Px.line(img, a.x, a.y, m.x, m.y, c)
+			Px.line(img, m.x, m.y, b.x, b.y, c)
+		else:
+			Px.line(img, a.x, a.y, b.x, b.y, c)
+
+## ปฏิทินแขวนผนัง กรกฎาคม 2569 วงวันที่ 28
+static func mmse_calendar() -> ImageTexture:
+	return _c("mmse_cal", func():
+		var img := Px.blank(30, 34)
+		Px.r(img, 0, 2, 30, 32, Color("fbfbf7"))
+		Px.r(img, 0, 2, 30, 8, Color("d8556b"))
+		Px.r(img, 6, 0, 2, 4, Color("5a5a66")); Px.r(img, 22, 0, 2, 4, Color("5a5a66"))
+		Px.r(img, 4, 4, 22, 3, Color("fff4f6"))   # หัว "ก.ค. 2569"
+		for row in 5:
+			for col in 7:
+				var n := row * 7 + col - 2
+				if n < 1 or n > 31:
+					continue
+				var x := 2 + col * 4
+				var y := 12 + row * 4
+				Px.r(img, x, y, 2, 2, (Color("d8556b") if col == 0 else Color("5d6b7c")) if n != 28 else Color("d8453b"))
+		Px.line(img, 9, 27, 13, 27, Color("d8453b")); Px.line(img, 9, 31, 13, 31, Color("d8453b"))
+		Px.line(img, 9, 27, 9, 31, Color("d8453b")); Px.line(img, 13, 27, 13, 31, Color("d8453b"))
+		return Px.outline(img, Color("5a4030")))
+
+## หน้าต่างโรงพยาบาลมองเห็นฝนตก ต้นไม้เขียว (ฤดูฝน)
+static func rain_window() -> ImageTexture:
+	return _c("rain_win", func():
+		var img := Px.blank(48, 36)
+		Px.r(img, 0, 0, 48, 36, Color("e8edf2"))
+		Px.r(img, 2, 2, 44, 32, Color("9fb4c6"))
+		for y in 32:
+			Px.r(img, 2, 2 + y, 44, 1, Color("8fa6ba").lerp(Color("b6c8d6"), y / 32.0))
+		Px.ell(img, 12, 26, 10, 8, Color("4f9e62")); Px.ell(img, 34, 28, 12, 7, Color("5fae5a")); Px.ell(img, 24, 30, 9, 5, Color("4a8f58"))
+		Px.r(img, 2, 30, 44, 4, Color("6a9a6a"))
+		var r := _rng(5)
+		for i in 26:
+			var x := r.randi_range(3, 44)
+			var y := r.randi_range(3, 28)
+			Px.line(img, x, y, x - 1, y + 3, Color(0.92, 0.96, 1.0, 0.8))
+		Px.r(img, 23, 2, 2, 32, Color("e8edf2")); Px.r(img, 2, 17, 44, 2, Color("e8edf2"))
+		return Px.outline(img, Color("7b8a99")))

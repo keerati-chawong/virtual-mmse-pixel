@@ -64,9 +64,9 @@ func _ready() -> void:
 	env.background_color = Color("2b3352")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("f3e6d6")
-	env.ambient_light_energy = 0.36
+	env.ambient_light_energy = 0.46
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.92
+	env.tonemap_exposure = 1.04
 	env.glow_enabled = true
 	env.glow_intensity = 0.25
 	env.glow_bloom = 0.0
@@ -610,6 +610,7 @@ func _exit_tree() -> void:
 # หน้าต่างป๊อปอัป (await ได้) — คืนค่าลำดับปุ่มที่กด
 # ============================================================
 signal _pop_closed(i: int)
+var pop_depth := 0   # จำนวนป๊อปอัปที่เปิดอยู่ (ให้ tools/ เล่นอัตโนมัติรู้)
 
 func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: float = 720) -> int:
 	lock()
@@ -639,7 +640,9 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	var tw := p.create_tween()
 	tw.tween_property(p, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
 	S.play("open")
+	pop_depth += 1
 	var r: int = await _pop_closed
+	pop_depth -= 1
 	back.queue_free()
 	unlock()
 	return r

@@ -135,6 +135,18 @@ func flow() -> void:
 	w._rebuild()
 	await wait(0.2)
 	await shot("wardrobe_extra")
+	# ของที่ยังไม่มี → เติมเหรียญแล้วซื้อ (ทดสอบร้าน + Achievement “สายแฟชั่น”)
+	Prof.add_coins(400)
+	w._buy_all()
+	await wait(0.3)
+	await shot("wardrobe_bought")
+	var keep_sex: String = w.look.get("sex", "f")
+	w._set_sex("m")
+	await wait(0.2)
+	await shot("wardrobe_male")
+	w._set_sex(keep_sex)
+	for it in w._unowned():   # ของรางวัล Achievement ที่ยังไม่ได้ → ถอดออก
+		w.look[it[0]] = "auto"
 	w._finish()
 	await wait(0.4)
 	await skip()

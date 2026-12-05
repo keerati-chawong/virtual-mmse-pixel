@@ -295,6 +295,10 @@ func _finish() -> void:
 	G.add_mood(15 if win else 10)
 	G.set_flag("grill_score_%d" % score[0])
 	G.flags["grill"] = {"score": score.duplicate(), "win": win}
+	var coins: int = int(Prof.COIN_RULES.grill_win if win else Prof.COIN_RULES.grill_play)
+	Prof.add_coins(coins)
+	if win:
+		Prof.unlock("grill_king")
 	G.time_min = 20 * 60 + 30
 	var v := UI.vbox(10)
 	var rank := [0, 1, 2]
@@ -310,7 +314,7 @@ func _finish() -> void:
 		row.add_child(UI.label("%d คะแนน · กิน %d ชิ้น%s" % [score[who], eaten[who], (" · ไหม้ %d" % burnt[who]) if burnt[who] > 0 else ""], 18, UI.INK_2))
 		v.add_child(row)
 	var msg := "🏆 เราชนะ! ราชาหมูกะทะประจำแก๊ง" if win else "อิ่มอร่อย แพ้ไม่เป็นไร ครั้งหน้าเอาใหม่!"
-	v.add_child(UI.rich("[b]%s[/b]  [color=#e0577a]พลังใจ +%d[/color]\nสุกกำลังดี (โซนทอง) %d ครั้ง" % [msg, 15 if win else 10, perfects], 19))
+	v.add_child(UI.rich("[b]%s[/b]  [color=#e0577a]พลังใจ +%d[/color]\nสุกกำลังดี (โซนทอง) %d ครั้ง   ·   [color=#a8740c]🪙 +%d เหรียญ[/color]" % [msg, 15 if win else 10, perfects, coins], 19))
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.06, 0.04, 0.5)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

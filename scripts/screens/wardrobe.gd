@@ -25,6 +25,10 @@ var hair_c_row: HFlowContainer
 var skin_row: HFlowContainer
 var eye_row: HFlowContainer
 var note: Label
+var sex_row: HBoxContainer
+var coin_lbl: Label
+var buy_row: HBoxContainer
+const SLOTS := ["outfit", "hat", "shoes", "acc"]
 
 
 func _ready() -> void:
@@ -57,12 +61,12 @@ func _ready() -> void:
 		Px.line(img, 4, 14, 12, 4, Color(1, 1, 1, 0.8)); Px.line(img, 5, 20, 15, 8, Color(1, 1, 1, 0.6))
 		return img)
 	mirror.add_theme_stylebox_override("panel", ms)
-	mirror.custom_minimum_size = Vector2(250, 320)
+	mirror.custom_minimum_size = Vector2(250, 290)
 	preview = TextureRect.new()
 	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	preview.custom_minimum_size = Vector2(Chars.W, Chars.H) * 7
+	preview.custom_minimum_size = Vector2(Chars.W, Chars.H) * 6.4
 	var pc := CenterContainer.new()
 	pc.add_child(preview)
 	mirror.add_child(pc)
@@ -76,6 +80,12 @@ func _ready() -> void:
 	wb.pressed.connect(func(): walking = not walking; wb.text = "⏸ หยุด" if walking else "👟 เดินดู")
 	rot.add_child(wb)
 	left.add_child(rot)
+	sex_row = UI.hbox(8)
+	sex_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(sex_row)
+	coin_lbl = UI.title("", 22, UI.GOLD)
+	coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(coin_lbl)
 
 	# ---------- ตัวเลือก ----------
 	var right := UI.vbox(5)
@@ -127,6 +137,9 @@ func _ready() -> void:
 	right.add_child(note)
 	var foot := UI.hbox(10)
 	foot.alignment = BoxContainer.ALIGNMENT_END
+	buy_row = UI.hbox(8)
+	buy_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(buy_row)
 	foot.add_child(UI.btn("🎲 สุ่มหน้าตา", _random, "", 16))
 	foot.add_child(UI.btn("✔ แต่งตัวเสร็จแล้ว", _finish, "ok", 18))
 	right.add_child(foot)
@@ -150,16 +163,27 @@ func _rebuild() -> void:
 		tab_btns.add_child(b)
 	tab_clothes.visible = tab == 0
 	tab_face.visible = tab == 1
+	var male: bool = look.get("sex", "f") == "m"
+	UI.clear(sex_row)
+	for sx in [["f", "👩 ผู้หญิง"], ["m", "👨 ผู้ชาย"]]:
+		var sb := UI.btn(sx[1], func(): _set_sex(sx[0]), "", 16)
+		if look.get("sex", "f") == sx[0]:
+			sb.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
+		sex_row.add_child(sb)
+	coin_lbl.text = "🪙 %d เหรียญ" % Prof.coins()
 	UI.clear(outfit_row)
 	for o in Chars.OUTFITS:
+		if male and o.id == "dress":
+			continue
 		var l := look.duplicate()
 		l.outfit = o.id
-		var b := _pic_btn(Chars.portrait(l), 2.0, o.name, "", look.outfit == o.id, true)
-		b.custom_minimum_size = Vector2(118, 0)
+		var b := _pic_btn(Chars.portrait(l), 1.6, o.name, _lock_text("outfit", o.id), look.outfit == o.id, true)
+		b.custom_minimum_size = Vector2(104, 0)
 		b.tooltip_text = o.desc
 		b.pressed.connect(func(): look.outfit = o.id; _rebuild())
 		outfit_row.add_child(b)
 	UI.clear(bottom_row)
+	bottom_row.visible = not male
 	bottom_row.add_child(UI.label("แบบ:", 15, UI.INK_2, true))
 	for bt in [["skirt", "กระโปรง"], ["pants", "กางเกง"]]:
 		var label: String = bt[1]
@@ -185,14 +209,90 @@ func _rebuild() -> void:
 	var ok := G.outfit_ok(look.outfit, G.quest())
 	note.text = ("✔ " if ok else "💡 ") + "เควสวันนี้: %s — ควรใส่%s" % [G.place_info().name, G.outfit_hint(G.quest())]
 	note.add_theme_color_override("font_color", UI.OK if ok else UI.WARN)
+	_buy_bar()
 	_render()
+
+
+## ข้อความใต้ปุ่มของที่ยังไม่มี
+func _lock_text(slot: String, id: String) -> String:
+	if Prof.owns(slot, id):
+		return ""
+	var p := Prof.price(slot, id)
+	return "🏆 Achievement" if p < 0 else "🔒 🪙%d" % p
+
+## ของที่ลองใส่อยู่แต่ยังไม่มี → [[slot, id], ...]
+func _unowned() -> Array:
+	var out := []
+	for sl in SLOTS:
+		var id := str(look.get(sl, ""))
+		if id != "" and id != "auto" and id != "none" and not Prof.owns(sl, id):
+			out.append([sl, id])
+	return out
+
+## ปุ่มซื้อของที่กำลังลองใส่ (ซื้อทีเดียวทั้งชุด) + บอกรายการในบรรทัดโน้ต
+func _buy_bar() -> void:
+	UI.clear(buy_row)
+	var un := _unowned()
+	if un.is_empty():
+		return
+	var total := 0
+	var names := []
+	var ach_only := []
+	for it in un:
+		var p := Prof.price(it[0], it[1])
+		var nm := Prof.item_name(it[0] + ":" + it[1])
+		if p < 0:
+			ach_only.append(nm)
+		else:
+			total += p
+			names.append("%s 🪙%d" % [nm, p])
+	var t := "👀 กำลังลองใส่: " + " · ".join(names)
+	if ach_only.size():
+		t += ("  ·  " if names.size() else "") + "🏆 ได้จาก Achievement: " + ", ".join(ach_only)
+	note.text = t
+	note.add_theme_color_override("font_color", UI.WARN)
+	if total > 0:
+		buy_row.add_child(UI.btn("🛒 ซื้อ 🪙%d" % total, _buy_all, "primary" if Prof.coins() >= total else "", 16))
+
+func _buy_all() -> void:
+	for it in _unowned():
+		if Prof.price(it[0], it[1]) >= 0:
+			_buy(it[0], it[1])
+
+func _buy(slot: String, id: String) -> void:
+	var err := Prof.buy(slot, id)
+	if err != "":
+		G.say(err)
+		S.play("error")
+	else:
+		G.say("ซื้อ %s แล้ว! 👗" % Prof.item_name(slot + ":" + id))
+		S.play("star")
+	_rebuild()
+
+func _set_sex(sx: String) -> void:
+	if look.get("sex", "f") == sx:
+		return
+	look.sex = sx
+	if sx == "m":
+		look.bottom = "pants"
+		if look.outfit == "dress":
+			look.outfit = "casual"
+		if look.hair in ["bun", "twin", "long", "pony"]:
+			look.hair = "short"
+		if look.hat in ["band"]:
+			look.hat = "auto"
+	else:
+		if look.hair == "short":
+			look.hair = "bun"
+	_rebuild()
 
 
 ## แถวปุ่มตัวเลือกแบบข้อความ (หมวก รองเท้า เครื่องประดับ)
 func _opt_row(row: HFlowContainer, list: Array, key: String) -> void:
 	UI.clear(row)
 	for it in list:
-		var b := UI.btn(it.name, func(): look[key] = it.id; _rebuild(), "", 14)
+		var lt := _lock_text(key, it.id)
+		var b := UI.btn(it.name + ("  " + lt if lt != "" else ""), func(): look[key] = it.id; _rebuild(), "", 14)
 		if str(look.get(key, "")) == it.id:
 			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
 		row.add_child(b)
@@ -277,6 +377,11 @@ func _random() -> void:
 
 
 func _finish() -> void:
+	var un := _unowned()
+	if not un.is_empty():
+		G.say("ยังไม่ได้ซื้อ %s — ซื้อก่อน หรือเลือกชิ้นอื่นนะ" % Prof.item_name(un[0][0] + ":" + un[0][1]))
+		S.play("error")
+		return
 	G.look = look
 	S.play("ok")
 	done.emit()

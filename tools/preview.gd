@@ -16,11 +16,18 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 	var args := {}
 	if scene == "outside":
 		args = {"place": place}
+	elif scene == "assess":
+		var pl := place if place != "" else "hospital"
+		M.start(pl, "easy", "s1", "full")
+		args = {"place": pl}
 	elif scene == "dorm":
 		args = {"mode": place if place != "" else "morning"}
 	G.goto(scene, args)
 	await get_tree().create_timer(2.2).timeout
 	await _close_all()
+	if scene == "assess":
+		main.current.dlg.visible = false
+		main.current.hud.visible = false
 	await shot(dir, scene + "_" + place + "_a")
 	# ถ่ายขอบซ้าย/ขวาสุดของฉาก (กล้องเลื่อนสุดทาง) ไว้ตรวจขอบแมพ
 	if main.current.player and scene != "dorm":

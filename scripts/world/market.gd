@@ -22,7 +22,7 @@ func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 30)
 	env.background_color = Color("141a33")
 	env.ambient_light_color = Color("a8b4ff")
-	env.ambient_light_energy = 0.3
+	env.ambient_light_energy = 0.4
 	env.glow_intensity = 0.5
 	env.glow_hdr_threshold = 0.9
 	sun.light_color = Color("6c7ad0")
@@ -226,6 +226,8 @@ func on_item(id: String) -> void:
 	if c2 == 0:
 		money -= s.price
 		bought.append(id)
+		if bought.size() >= 3:
+			Prof.unlock("foodie")
 		G.add_mood(4)
 		S.play("ok")
 		hearts(player.global_position + Vector3(0, 1.6, 0), 3)

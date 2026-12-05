@@ -280,5 +280,6 @@ static func margin(child: Control, m: int) -> MarginContainer:
 
 static func clear(n: Node) -> void:
 	for c in n.get_children():
+		n.remove_child(c)
 		c.queue_free()
 
