@@ -68,7 +68,7 @@ const SCRUBS := {
 const HATS := [
 	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "none", "cat": "both", "name": "ไม่สวม"}, {"id": "cap", "cat": "work", "name": "หมวกพยาบาล"},
 	{"id": "scrub", "cat": "work", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "cat": "fashion", "name": "ที่คาดผมโบว์"}, {"id": "sun", "cat": "fashion", "name": "หมวกปีกกว้าง"},
-	{"id": "helmet", "cat": "fashion", "name": "หมวกเหล็กอัศวิน (กันอาจารย์เขก)"},
+	{"id": "helmet", "cat": "fashion", "name": "หมวกเหล็กอัศวิน", "desc": "กันอาจารย์เขกหัว!"},
 ]
 const SHOES := [
 	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "white", "cat": "work", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "cat": "fashion", "name": "หนังดำ"},
