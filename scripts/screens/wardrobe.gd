@@ -17,6 +17,8 @@ var hat_row: HFlowContainer
 var shoe_row: HFlowContainer
 var acc_row: HFlowContainer
 var tab_clothes: VBoxContainer
+var clothes_scroll: ScrollContainer
+var _thumbs := {}          # รูปไอเท็มที่วาดแล้ว
 var tab_face: VBoxContainer
 var tab_btns: HBoxContainer
 var tab := 0             # 0 = ชุดทำงานจริง · 1 = แฟชั่น · 2 = หน้าตา
@@ -97,9 +99,14 @@ func _ready() -> void:
 	main.add_child(right)
 	tab_btns = UI.hbox(8)
 	right.add_child(tab_btns)
-	# แท็บ 1: ชุด + ของแต่งตัว
+	# แท็บ 1: ชุด + ของแต่งตัว (เลื่อนขึ้นลงได้ถ้ายาวเกินจอ)
+	clothes_scroll = ScrollContainer.new()
+	clothes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	clothes_scroll.custom_minimum_size.y = 530
+	right.add_child(clothes_scroll)
 	tab_clothes = UI.vbox(5)
-	right.add_child(tab_clothes)
+	tab_clothes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	clothes_scroll.add_child(tab_clothes)
 	page_note = UI.wrap(UI.label("", 15, UI.MUTED, true))
 	tab_clothes.add_child(page_note)
 	page_title = _section("ชุด")
@@ -111,12 +118,23 @@ func _ready() -> void:
 	tab_clothes.add_child(_section("หมวก / ที่คาดผม"))
 	hat_row = UI.flow(6)
 	tab_clothes.add_child(hat_row)
-	tab_clothes.add_child(_section("รองเท้า"))
+	# รองเท้า + เครื่องประดับ อยู่แถวเดียวกัน (ประหยัดที่)
+	var sa := UI.hbox(18)
+	sa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sv1 := UI.vbox(5)
+	sv1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sv1.size_flags_stretch_ratio = 2.0
+	sv1.add_child(_section("รองเท้า"))
 	shoe_row = UI.flow(6)
-	tab_clothes.add_child(shoe_row)
-	tab_clothes.add_child(_section("เครื่องประดับ"))
+	sv1.add_child(shoe_row)
+	sa.add_child(sv1)
+	var sv2 := UI.vbox(5)
+	sv2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sv2.add_child(_section("เครื่องประดับ"))
 	acc_row = UI.flow(6)
-	tab_clothes.add_child(acc_row)
+	sv2.add_child(acc_row)
+	sa.add_child(sv2)
+	tab_clothes.add_child(sa)
 	# แท็บ 2: หน้าตา
 	tab_face = UI.vbox(5)
 	right.add_child(tab_face)
@@ -168,7 +186,7 @@ func _rebuild() -> void:
 		if tab == i:
 			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
 		tab_btns.add_child(b)
-	tab_clothes.visible = tab < 2
+	clothes_scroll.visible = tab < 2
 	tab_face.visible = tab == 2
 	var cat := "work" if tab == 0 else "fashion"
 	page_title.text = "ชุดทำงาน / ฝึกปฏิบัติ" if tab == 0 else "ชุดแฟชั่น (ใส่เที่ยว ตอนเย็น วันหยุด)"
@@ -187,7 +205,7 @@ func _rebuild() -> void:
 			continue
 		var l := look.duplicate()
 		l.outfit = o.id
-		var b := _pic_btn(Chars.portrait(l), 1.6, o.name, _lock_text("outfit", o.id), look.outfit == o.id, true)
+		var b := _pic_btn(Chars.portrait(l), 1.3, o.name, _lock_text("outfit", o.id), look.outfit == o.id, true)
 		b.custom_minimum_size = Vector2(104, 0)
 		b.tooltip_text = o.desc
 		b.pressed.connect(func(): look.outfit = o.id; _rebuild())
@@ -298,16 +316,29 @@ func _set_sex(sx: String) -> void:
 
 
 ## แถวปุ่มตัวเลือกแบบข้อความ (หมวก รองเท้า เครื่องประดับ)
+## แถวไอเท็ม (หมวก/รองเท้า/เครื่องประดับ): รูปตัวเราใส่ของชิ้นนั้น + ชื่อไอเท็มใต้รูป
 func _opt_row(row: HFlowContainer, list: Array, key: String, cat: String = "") -> void:
 	UI.clear(row)
 	for it in list:
 		if cat != "" and it.get("cat", "both") != "both" and it.cat != cat:
 			continue
-		var lt := _lock_text(key, it.id)
-		var b := UI.btn(it.name + ("  " + lt if lt != "" else ""), func(): look[key] = it.id; _rebuild(), "", 14)
-		if str(look.get(key, "")) == it.id:
-			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
+		var b := _pic_btn(_thumb(key, it.id), 1.7 if key != "shoes" else 2.4, it.name, _lock_text(key, it.id), str(look.get(key, "")) == it.id, true)
+		b.custom_minimum_size = Vector2(92, 0)
+		b.tooltip_text = it.get("desc", it.name)
+		b.pressed.connect(func(): look[key] = it.id; _rebuild())
 		row.add_child(b)
+
+
+## รูปไอเท็ม: หมวก/เครื่องประดับ = ครึ่งบน (หัว) · รองเท้า = เท้า
+func _thumb(key: String, id: String) -> Texture2D:
+	var l := look.duplicate()
+	l[key] = id
+	var ck := Chars.sig(l) + "|th|" + key
+	if not _thumbs.has(ck):
+		var img := Chars.draw(l, "down", 0)
+		var rect := Rect2i(0, 26, Chars.W, Chars.H - 26) if key == "shoes" else Rect2i(0, 0, Chars.W, 22)
+		_thumbs[ck] = ImageTexture.create_from_image(img.get_region(rect))
+	return _thumbs[ck]
 
 
 func _pic_btn(t: Texture2D, k: float, title: String, sub: String, on: bool, vertical: bool = false) -> Button:

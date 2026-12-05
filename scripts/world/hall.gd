@@ -32,13 +32,13 @@ func build() -> void:
 	for i in 80:
 		box(Vector3(0.04, 0.7, 0.04), Vector3(-20.0 + i * 0.5, 0.85, 1.55), flat(Color("4a5068")), false)
 	box(Vector3(40, 0.06, 0.08), Vector3(0, 1.22, 1.55), flat(Color("4a5068")), false)
-	# ประตูห้อง 301–308
-	var rooms := [301, 302, 303, 304, 305, 306, 307, 308]
+	# ประตูห้อง 301–307 (ห้อง 304 ของเราอยู่ตรง MY_X พอดี จะได้เดินเข้าประตูตรงจุด)
+	var rooms := [301, 302, 303, 304, 305, 306, 307]
 	for i in rooms.size():
-		var x := -10.5 + i * 3.0
+		var x := MY_X + (i - 3) * 3.0
 		quad(Tex.door("room"), Vector3(x, 1.0, -1.49), 0, 32)
 		board("%d" % rooms[i], Vector3(x, 2.15, -1.47), Vector2(0.6, 0.26), Color("3f86d6") if rooms[i] == 304 else Color("6a5a4a"), 12)
-		if i % 2 == 0:
+		if i % 2 == 0 and i < 6:
 			box(Vector3(0.7, 0.4, 0.3), Vector3(x + 0.95, 0.2, -1.3), mat(Tex.wood(Color("b98352")), 32), false)   # ชั้นวางรองเท้า
 			for k in 3:
 				box(Vector3(0.16, 0.06, 0.24), Vector3(x + 0.72 + k * 0.22, 0.43, -1.3), flat([Color("e0574f"), Color("f6f7fa"), Color("3f86d6")][k]), false)
@@ -49,8 +49,8 @@ func build() -> void:
 	# ถังดับเพลิง · บอร์ดประกาศ · ป้ายทางหนีไฟ
 	box(Vector3(0.22, 0.5, 0.22), Vector3(-4.6, 0.25, -1.35), flat(Color("d8453b")))
 	board("📌 ประกาศหอพัก\nปิดประตูหอ 23.00 น.", Vector3(4.5, 1.6, -1.47), Vector2(1.3, 0.7), Color("f6efe0"), 11)
-	board("🏃 EXIT · บันได", Vector3(10.4, 2.3, -1.47), Vector2(1.4, 0.3), Color("2e9a62"), 12)
-	quad(Tex.door("bath"), Vector3(10.4, 1.0, -1.49), 0, 32)
+	board("🏃 EXIT · บันได", Vector3(10.8, 2.3, -1.47), Vector2(1.4, 0.3), Color("2e9a62"), 12)
+	quad(Tex.door("bath"), Vector3(10.8, 1.0, -1.49), 0, 32)
 	# เพื่อนบ้านถือตะกร้าผ้าเดินไปมา
 	wander({"hair": "long", "hair_c": 1, "skin": 1, "eyes": 2, "outfit": "pajama", "bottom": "pants"},
 		[Vector3(-9.0, 0, 0.2), Vector3(-3.0, 0, 0.4), Vector3(-9.0, 0, 0.6)], 0.35, Vector2(2.0, 5.0))
@@ -121,5 +121,11 @@ func tick(delta: float) -> void:
 func on_item(id: String) -> void:
 	if id == "door" and got:
 		lock()
+		# เดินเข้าประตูห้อง 304 ตรงกลางบานพอดี
+		player.global_position.x = MY_X
+		player.face("up")
+		var tw := create_tween()
+		tw.tween_property(player, "global_position:z", -1.25, 0.3)
+		await tw.finished
 		S.play("door")
 		G.goto("dorm", {"mode": "night", "sub": "grab", "got_food": true})

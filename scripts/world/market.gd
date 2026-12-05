@@ -23,7 +23,7 @@ func build() -> void:
 	env.background_color = Color("141a33")
 	env.ambient_light_color = Color("a8b4ff")
 	env.ambient_light_energy = 0.4
-	env.glow_intensity = 0.5
+	env.glow_intensity = 0.25
 	env.glow_hdr_threshold = 0.9
 	sun.light_color = Color("6c7ad0")
 	sun.light_energy = 0.25

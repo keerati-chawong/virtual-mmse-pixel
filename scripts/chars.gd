@@ -68,7 +68,7 @@ const SCRUBS := {
 const HATS := [
 	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "none", "cat": "both", "name": "ไม่สวม"}, {"id": "cap", "cat": "work", "name": "หมวกพยาบาล"},
 	{"id": "scrub", "cat": "work", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "cat": "fashion", "name": "ที่คาดผมโบว์"}, {"id": "sun", "cat": "fashion", "name": "หมวกปีกกว้าง"},
-	{"id": "helmet", "cat": "fashion", "name": "หมวกกันน็อก (กันอาจารย์เขก)"},
+	{"id": "helmet", "cat": "fashion", "name": "หมวกเหล็กอัศวิน", "desc": "กันอาจารย์เขกหัว!"},
 ]
 const SHOES := [
 	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "white", "cat": "work", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "cat": "fashion", "name": "หนังดำ"},
@@ -162,8 +162,8 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 		"scrub": _scrub_cap(img, dir)
 		"band": _band(img, dir)
 		"sun": _sun_hat(img, dir)
-		"helmet": _helmet(img, dir)
-	if o.get("helmet", false):
+		"helmet": _knight_helmet(img, dir)
+	if o.get("helmet", false):   # หมวกกันน็อกไรเดอร์ (ชุดไรเดอร์)
 		_helmet(img, dir)
 	img = Px.outline(img, OUTL)
 	return img
@@ -525,6 +525,41 @@ static func _helmet(img: Image, dir: String) -> void:
 		Px.r(img, 7, 3, 10, 1, g.lightened(0.35))
 	elif dir == "side":
 		Px.r(img, 13, 9, 7, 2, Color("cfe3f5"))
+
+
+## หมวกเหล็กอัศวิน (รางวัล Achievement “อาจารย์จะเขกหัวแล้วนะ!”): โดมเหล็ก กระบังหน้ามีช่องมอง พู่แดงบนหัว
+static func _knight_helmet(img: Image, dir: String) -> void:
+	var st := Color("b9c3cf")      # เหล็ก
+	var hi := Color("eef3f8")      # เงาสะท้อน
+	var sh := Color("7d8898")      # เงา
+	var dk := Color("2a2f3a")      # ช่องมอง/รู
+	var red := Color("d8453b")
+	Px.ell(img, 12, 8, 7.8, 6.6, st)
+	if dir == "up":
+		Px.r(img, 4, 8, 16, 7, st)
+		Px.r(img, 4, 14, 16, 1, sh)
+		Px.r(img, 11, 2, 2, 12, sh)                         # สันกลาง
+		Px.r(img, 10, 0, 4, 3, red); Px.r(img, 11, 0, 2, 4, red.darkened(0.2))   # พู่
+		return
+	if dir == "side":
+		Px.r(img, 6, 8, 14, 8, st)                         # กระบังหน้า (หันขวา)
+		Px.r(img, 6, 15, 14, 1, sh)
+		Px.r(img, 14, 11, 6, 1, dk)                        # ช่องมอง
+		Px.p(img, 17, 13, dk); Px.p(img, 19, 13, dk)       # รูหายใจ
+		Px.r(img, 8, 4, 2, 4, hi)
+		Px.r(img, 5, 1, 4, 3, red); Px.r(img, 4, 2, 2, 4, red.darkened(0.2))     # พู่ปลิวไปข้างหลัง
+		Px.r(img, 9, 7, 1, 8, sh)                          # หมุดบานพับ
+		return
+	# หันหน้า
+	Px.r(img, 4, 8, 16, 8, st)
+	Px.r(img, 4, 15, 16, 1, sh)
+	Px.r(img, 4, 8, 1, 8, sh); Px.r(img, 19, 8, 1, 8, sh)
+	Px.r(img, 11, 2, 2, 13, hi)                            # สันกลางสะท้อนแสง
+	Px.r(img, 6, 11, 5, 1, dk); Px.r(img, 13, 11, 5, 1, dk)   # ช่องมอง
+	for hx: int in [7, 9, 14, 16]:
+		Px.p(img, hx, 13, dk)                              # รูหายใจ
+	Px.p(img, 6, 5, hi); Px.p(img, 7, 4, hi)
+	Px.r(img, 10, 0, 4, 3, red); Px.r(img, 11, 0, 2, 4, red.darkened(0.2))       # พู่แดง
 
 
 # ---------- ผม ----------

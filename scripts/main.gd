@@ -24,6 +24,9 @@ var toast_label: Label
 var toast_tw: Tween
 var ach_q: Array = []
 var ach_card: Control
+var menu_btn: Button
+var menu_modal: Control
+const NO_MENU_BTN := ["title", "dayend", "travel"]   # หน้าที่ไม่ต้องมีปุ่มกลับเมนู
 
 
 func _ready() -> void:
@@ -37,10 +40,23 @@ func _ready() -> void:
 	bg.color = Color("1d2236")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	# main รับปุ่ม Esc ได้แม้ตอนหยุดเกม แต่ฉากใน content หยุดตามปกติ
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	content = Control.new()
+	content.process_mode = Node.PROCESS_MODE_PAUSABLE
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(content)
+	# ปุ่มกลับหน้าเมนู (มุมขวาบน ใต้แถบเวลา) — กด Esc ก็ได้
+	menu_btn = UI.btn("🏠 กลับหน้าเมนู", _ask_menu, "", 15)
+	menu_btn.tooltip_text = "กลับหน้าเมนู (Esc)"
+	menu_btn.focus_mode = Control.FOCUS_NONE
+	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	menu_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	menu_btn.offset_right = -16
+	menu_btn.offset_top = 156
+	menu_btn.visible = false
+	add_child(menu_btn)
 	fader = ColorRect.new()
 	fader.color = Color("10121c")
 	fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,6 +141,62 @@ func _show(screen: String, args: Dictionary) -> void:
 	current = s
 	current_name = screen
 	content.add_child(s)
+	menu_btn.visible = not screen in NO_MENU_BTN
+	if is_instance_valid(menu_modal):
+		_close_menu()
+
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
+		if is_instance_valid(menu_modal):
+			_close_menu()
+		elif menu_btn.visible and fader.modulate.a < 0.05:
+			_ask_menu()
+		get_viewport().set_input_as_handled()
+
+
+## ถามยืนยันก่อนกลับหน้าเมนู (หยุดเกมไว้ระหว่างถาม)
+func _ask_menu() -> void:
+	if is_instance_valid(menu_modal) or not menu_btn.visible:
+		return
+	get_tree().paused = true
+	menu_modal = ColorRect.new()
+	menu_modal.process_mode = Node.PROCESS_MODE_ALWAYS
+	(menu_modal as ColorRect).color = Color(0.08, 0.1, 0.2, 0.6)
+	menu_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(menu_modal)
+	move_child(menu_modal, fader.get_index())
+	var cc := CenterContainer.new()
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	menu_modal.add_child(cc)
+	var p := UI.frame("panel", 22)
+	p.custom_minimum_size.x = 560
+	cc.add_child(p)
+	var v := UI.vbox(12)
+	p.add_child(v)
+	v.add_child(UI.title("🏠 กลับหน้าเมนู?", 26, UI.GOLD))
+	v.add_child(UI.rich("ชุด หน้าตา เหรียญ และ Achievement เซฟไว้แล้ว\nแต่สิ่งที่ทำไปใน[b]วันนี้[/b]จะไม่ถูกบันทึก — กลับมาเล่นจะเริ่มเช้า[b]วันที่ %d[/b] ใหม่" % G.day, 17))
+	var row := UI.hbox(10)
+	row.alignment = BoxContainer.ALIGNMENT_END
+	v.add_child(row)
+	row.add_child(UI.btn("เล่นต่อ", _close_menu, "", 18))
+	row.add_child(UI.btn("🏠 กลับหน้าเมนู", _to_menu, "primary", 18))
+	S.play("open")
+
+
+func _close_menu() -> void:
+	if is_instance_valid(menu_modal):
+		menu_modal.queue_free()
+	menu_modal = null
+	get_tree().paused = false
+
+
+func _to_menu() -> void:
+	_close_menu()
+	G.save()
+	menu_btn.visible = false
+	go("title")
 
 
 ## ทำให้จอมืดชั่วครู่แล้วเรียก cb ตรงกลาง (เช่น อาบน้ำ นอน)

@@ -48,6 +48,28 @@ func run(m: Node) -> void:
 		await get_tree().process_frame
 	await get_tree().create_timer(4.0).timeout
 	print("click calendar at ", sp, " -> popup open=", dm.busy > 0)
+	# ปุ่มกลับหน้าเมนู: คลิกปุ่ม → ถามยืนยัน (เกมหยุด) → Esc = เล่นต่อ → กดอีกครั้ง → กลับหน้าเมนู
+	var mbtn: Button = main.menu_btn
+	var bp := mbtn.get_global_rect().get_center()
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = down
+		ev.position = bp
+		ev.global_position = bp
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+	await get_tree().create_timer(0.4).timeout
+	print("menu btn visible=", mbtn.visible, " modal=", is_instance_valid(main.menu_modal), " paused=", get_tree().paused)
+	var img := get_viewport().get_texture().get_image()
+	img.save_png("/tmp/claude-0/menu_modal.png")
+	await press(KEY_ESCAPE, 0.1)
+	await get_tree().create_timer(0.3).timeout
+	print("after esc modal=", is_instance_valid(main.menu_modal), " paused=", get_tree().paused)
+	main._ask_menu()
+	main._to_menu()
+	await get_tree().create_timer(1.5).timeout
+	print("back to menu screen=", main.current_name, " btn visible=", mbtn.visible)
 	get_tree().quit()
 
 

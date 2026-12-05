@@ -1,12 +1,13 @@
 shader_type canvas_item;
 // เอฟเฟกต์ภาพแบบ diorama: เบลอขอบบน-ล่าง (tilt-shift) + ขอบมืดนุ่ม ๆ + โทนอุ่น
 
-uniform float blur_amount : hint_range(0.0, 3.0) = 0.8;
+uniform float blur_amount : hint_range(0.0, 3.0) = 0.4;
 uniform float focus_center : hint_range(0.0, 1.0) = 0.55;
 uniform float focus_width : hint_range(0.0, 1.0) = 0.28;
 uniform float vignette : hint_range(0.0, 1.0) = 0.12;
 uniform vec4 tint : source_color = vec4(1.0, 0.98, 0.94, 1.0);
 uniform float fade : hint_range(0.0, 1.0) = 0.0;
+uniform float dehaze : hint_range(1.0, 2.0) = 1.15;   // ลดความฟุ้ง/ขาวซีด: กดโทนกลาง-สว่างลงนิดหน่อย
 
 void fragment() {
 	vec2 uv = UV;
@@ -29,6 +30,7 @@ void fragment() {
 	vec2 v = uv - vec2(0.5);
 	float vig = 1.0 - dot(v, v) * vignette * 2.2;
 	c.rgb *= tint.rgb * vig;
+	c.rgb = pow(max(c.rgb, vec3(0.0)), vec3(dehaze));
 	c.rgb = mix(c.rgb, vec3(0.0), fade);
 	COLOR = vec4(c.rgb, 1.0);
 }

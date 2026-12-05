@@ -100,7 +100,7 @@ func _build_ward() -> void:
 	board("%s · ชั้น 5 · เตียง 12" % M.scn().ward, Vector3(1.4, 2.35, -2.45), Vector2(2.6, 0.38), Color("2f6fb8"), 13)
 	omni(Vector3(3.6, 1.6, -1.9), Color("d8ecff"), 0.5, 3.2)
 	omni(Vector3(0.6, 2.6, -0.4), Color("fff6e8"), 0.3, 6.0)
-	light_shaft(Vector3(3.4, 0.9, -1.5), Vector2(0.7, 2.4), Vector3(-50, 0, 0), Color(0.85, 0.92, 1.0, 0.1))
+	light_shaft(Vector3(3.4, 0.9, -1.5), Vector2(0.7, 2.4), Vector3(-50, 0, 0), Color(0.85, 0.92, 1.0, 0.05))
 	add_item("calendar", "ปฏิทิน", AABB(Vector3(-0.7, 0.9, -2.55), Vector3(1.0, 1.1, 0.3)), Vector3(-0.2, 0, -1.4))
 	add_item("window", "หน้าต่าง (ดูฤดู)", AABB(Vector3(2.8, 1.0, -2.55), Vector3(1.6, 1.3, 0.3)), Vector3(3.4, 0, -1.4))
 	add_item("ward", "ป้ายหอผู้ป่วย", AABB(Vector3(0.1, 2.1, -2.55), Vector3(2.6, 0.5, 0.3)), Vector3(1.2, 0, -0.1))

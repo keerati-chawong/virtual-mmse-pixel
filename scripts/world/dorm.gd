@@ -98,8 +98,8 @@ func build() -> void:
 		light_shaft(Vector3(-1.35, 0.85, -1.45), Vector2(0.62, 2.5), Vector3(-50, 0, 0))
 		var patch := decal(Tex.shaft(), Vector3(-1.65, 0.015, -0.35), 22)
 		patch.material_override.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		patch.material_override.albedo_color = Color(1, 0.95, 0.8, 0.14)
-		dust(Vector3(-1.7, 1.0, -1.3), Vector3(0.7, 0.8, 0.6), 10, Color(1, 0.97, 0.85, 0.4))
+		patch.material_override.albedo_color = Color(1, 0.95, 0.8, 0.07)
+		dust(Vector3(-1.7, 1.0, -1.3), Vector3(0.7, 0.8, 0.6), 10, Color(1, 0.97, 0.85, 0.2))
 
 	# ---------- ของที่กดได้ ----------
 	add_item("calendar", "ปฏิทิน", AABB(Vector3(-0.72, 1.2, -2.5), Vector3(0.8, 0.9, 0.3)), Vector3(-0.35, 0, -1.25))
