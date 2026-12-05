@@ -1077,3 +1077,199 @@ static func rain_window() -> ImageTexture:
 			Px.line(img, x, y, x - 1, y + 3, Color(0.92, 0.96, 1.0, 0.8))
 		Px.r(img, 23, 2, 2, 32, Color("e8edf2")); Px.r(img, 2, 17, 44, 2, Color("e8edf2"))
 		return Px.outline(img, Color("7b8a99")))
+
+
+# ============================================================
+# อาหาร (กินทีละคำ: stage 0 = เต็ม … 3 = หมด) · หนัง · มือถือ · ห้องน้ำ
+# ============================================================
+static func meal(kind: String, stage: int) -> ImageTexture:
+	return _c("meal_%s_%d" % [kind, stage], func():
+		var left := 1.0 - clampf(stage / 3.0, 0.0, 1.0)
+		match kind:
+			"popcorn":
+				var img := Px.blank(20, 24)
+				for x in 16:
+					Px.r(img, 2 + x, 8, 1, 16, Color("e0453a") if (x / 3) % 2 == 0 else Color("fbfbf7"))
+				Px.r(img, 2, 8, 16, 2, Color("c0392b"))
+				var n := int(round(14 * left))
+				var r := _rng(7)
+				for i in n:
+					Px.ell(img, 4 + r.randi_range(0, 12), 8 - r.randi_range(0, 6), 2.2, 2.0, Color("fff3c4") if i % 3 else Color("f6d36a"))
+				return Px.outline(img, Color("5a3030"))
+			"icecream":
+				var img := Px.blank(14, 24)
+				for y in 12:
+					var w := int(6 - y * 0.45)
+					Px.r(img, 7 - w, 12 + y, w * 2, 1, Color("d9a35a") if (y % 3) else Color("b9833a"))
+				var cols := [Color("f7a8c4"), Color("fff4d6"), Color("8a5a3a")]
+				var scoops := int(ceil(3 * left))
+				for i in scoops:
+					Px.ell(img, 7, 10 - i * 4, 4.6, 3.4, cols[i])
+				if scoops > 0:
+					Px.p(img, 7, 10 - (scoops - 1) * 4 - 4, Color("e0453a"))
+				return Px.outline(img, Color("5a3a2a"))
+			"moo_ping":
+				var img := Px.blank(20, 18)
+				Px.ell(img, 10, 13, 9, 3.5, Color("fbfbf7")); Px.ell(img, 10, 12.5, 8, 2.6, Color("e9edf2"))
+				var sticks := int(ceil(3 * left))
+				for i in sticks:
+					Px.line(img, 3 + i * 2, 12 - i, 17, 4 - i, Color("d9b36a"))
+					Px.r(img, 7 + i * 2, 6 - i, 7, 3, Color("a5512e")); Px.r(img, 8 + i * 2, 6 - i, 5, 1, Color("c87444"))
+				return Px.outline(img, Color("4a3030"))
+			_:   # ข้าวกะเพราไข่ดาว ในกล่อง + ชาไทย
+				var img := Px.blank(26, 18)
+				Px.r(img, 1, 7, 18, 10, Color("fbfbf7")); Px.r(img, 1, 15, 18, 2, Color("dfe4ea"))
+				if left > 0.0:
+					var w := int(16 * left)
+					Px.r(img, 2, 7, w, 6, Color("f6f3e8"))
+					if left > 0.34:
+						Px.r(img, 2, 7, mini(w, 9), 4, Color("8a4a2e"))
+						Px.p(img, 4, 7, Color("3e8a3a")); Px.p(img, 7, 8, Color("3e8a3a"))
+					if left > 0.67:
+						Px.ell(img, 13, 8, 3.6, 2.6, Color("fbfbf7")); Px.ell(img, 13, 8, 1.6, 1.4, Color("f2b33a"))
+				else:
+					Px.p(img, 6, 9, Color("f6f3e8")); Px.p(img, 12, 10, Color("f6f3e8"))
+				# ชาไทย
+				Px.r(img, 20, 4, 5, 13, Color(0.95, 0.97, 1.0, 0.6))
+				var tea := int(11 * maxf(left, 0.15))
+				Px.r(img, 20, 17 - tea, 5, tea, Color("e88a3a"))
+				Px.r(img, 23, 0, 1, 6, Color("e0453a"))
+				return Px.outline(img, Color("4a4040"))
+		return Px.blank(1, 1))
+
+static func spoon() -> ImageTexture:
+	return _c("spoon", func():
+		var img := Px.blank(6, 14)
+		Px.ell(img, 3, 3, 2.4, 2.8, Color("dfe6ee"))
+		Px.r(img, 2, 5, 2, 9, Color("c3cfdb"))
+		return Px.outline(img, Color("5a6070")))
+
+## ภาพยนตร์สั้น (วาดเอง) — แนว: comedy · horror · romance · 8 เฟรม 64×34
+static func movie_frame(genre: String, f: int) -> ImageTexture:
+	return _c("mv_%s_%d" % [genre, f % 8], func():
+		var img := Px.blank(64, 34)
+		var t := (f % 8) / 8.0
+		match genre:
+			"horror":
+				Px.r(img, 0, 0, 64, 34, Color("1a1830"))
+				Px.ell(img, 52, 7, 5, 5, Color("e8e4c8"))
+				Px.r(img, 0, 26, 64, 8, Color("24203a"))
+				for i in 4:
+					Px.r(img, 4 + i * 16, 14, 2, 12, Color("2e2a44")); Px.ell(img, 5 + i * 16, 13, 5, 4, Color("2e2a44"))
+				var gx := 10.0 + 40.0 * t
+				var ga := 0.35 + 0.6 * absf(sin(t * TAU))
+				var gc := Color("2e2a44").lerp(Color(0.92, 0.94, 1.0), ga)   # ทึบเสมอ (ภาพบนจอใช้ alpha scissor)
+				Px.ell(img, gx, 16, 6, 7, gc); Px.r(img, int(gx) - 6, 16, 12, 6, gc)
+				Px.p(img, int(gx) - 2, 15, Color("1a1830")); Px.p(img, int(gx) + 2, 15, Color("1a1830"))
+				if f % 8 == 5:   # ฟ้าแลบ: ผสมสีขาวทับทั้งภาพ
+					for y in 34:
+						for x in 64:
+							img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color.WHITE, 0.35))
+			"romance":
+				Px.r(img, 0, 0, 64, 34, Color("f6b48a"))
+				for y in 14:
+					Px.r(img, 0, y, 64, 1, Color("f78fa0").lerp(Color("f6c48a"), y / 14.0))
+				Px.ell(img, 32, 20, 8, 8, Color("ffe6a0"))
+				Px.r(img, 0, 22, 64, 12, Color("5a8ac8"))
+				for i in 6:
+					Px.r(img, 4 + i * 10, 24 + (i % 2) * 3, 6, 1, Color("ffe6a0"))
+				var d := int(10 - 7 * t)
+				Px.r(img, 32 - d - 3, 14, 3, 8, Color("3a2a3a")); Px.ell(img, 32 - d - 1.5, 12, 2, 2, Color("3a2a3a"))
+				Px.r(img, 32 + d, 14, 3, 8, Color("3a2a3a")); Px.ell(img, 32 + d + 1.5, 12, 2, 2, Color("3a2a3a"))
+				if d <= 4:
+					Px.ell(img, 32, 6, 3, 2.5, Color("e0453a")); Px.p(img, 32, 9, Color("e0453a"))
+			_:   # comedy: แมวไล่ลูกบอลแล้วสะดุดกล่อง
+				Px.r(img, 0, 0, 64, 34, Color("9fd8f5"))
+				Px.ell(img, 12, 6, 7, 3, Color("fbfbf7")); Px.ell(img, 46, 8, 9, 3, Color("fbfbf7"))
+				Px.r(img, 0, 26, 64, 8, Color("7cc46a"))
+				var bx := 8.0 + 50.0 * t
+				var by := 24.0 - absf(sin(t * TAU * 2.0)) * 10.0
+				Px.ell(img, bx, by, 2.5, 2.5, Color("e0453a"))
+				var cx := bx - 12.0
+				Px.ell(img, cx, 23, 4.5, 3, Color("f2a33a")); Px.ell(img, cx + 4, 20, 2.6, 2.4, Color("f2a33a"))
+				Px.p(img, int(cx) + 3, 17, Color("f2a33a")); Px.p(img, int(cx) + 6, 17, Color("f2a33a"))
+				Px.r(img, int(cx) - 5, 20, 1, 3, Color("f2a33a"))
+				Px.r(img, 44, 20, 8, 6, Color("c08a5a"))
+				if f % 8 >= 6:
+					Px.r(img, 40, 6, 12, 7, Color("fbfbf7")); Px.line(img, 42, 8, 49, 8, Color("3a3a3a")); Px.line(img, 42, 10, 47, 10, Color("3a3a3a"))
+		return img)
+
+## ฉากห้องน้ำ (ใช้ตอนอาบน้ำ) 120×90
+static func bathroom() -> ImageTexture:
+	return _c("bathroom", func():
+		var img := Px.blank(120, 90)
+		Px.r(img, 0, 0, 120, 90, Color("cfe8f3"))
+		for y in range(0, 72, 10):
+			Px.r(img, 0, y, 120, 1, Color("b4d6e6"))
+		for x in range(0, 120, 10):
+			Px.r(img, x, 0, 1, 72, Color("b4d6e6"))
+		Px.r(img, 0, 72, 120, 18, Color("9fc6d8"))
+		for x in range(0, 120, 8):
+			Px.r(img, x, 72, 1, 18, Color("8ab4c8"))
+		# ท่อ + ฝักบัว
+		Px.r(img, 82, 4, 3, 22, Color("a9b4c2")); Px.r(img, 62, 4, 22, 3, Color("a9b4c2"))
+		Px.r(img, 54, 6, 14, 5, Color("c9d2dc")); Px.r(img, 56, 11, 10, 1, Color("8a96a6"))
+		# ชั้นวาง + ขวดแชมพู เป็ดยาง
+		Px.r(img, 6, 30, 26, 2, Color("e8eef4"))
+		Px.r(img, 9, 22, 5, 8, Color("f39bbd")); Px.r(img, 16, 24, 5, 6, Color("8fdcc2")); Px.r(img, 23, 25, 6, 5, Color("ffd36b"))
+		Px.ell(img, 104, 80, 5, 3.4, Color("ffd34d")); Px.ell(img, 107, 76, 2.6, 2.4, Color("ffd34d")); Px.p(img, 109, 76, Color("f2a33a"))
+		return img)
+
+## ม่านห้องอาบน้ำ (บังตัวจากไหล่ลงไป)
+static func curtain() -> ImageTexture:
+	return _c("curtain", func():
+		var img := Px.blank(92, 46)
+		for x in 92:
+			var c := Color("f7b9cf") if (x / 6) % 2 == 0 else Color("fbd3e1")
+			Px.r(img, x, 0, 1, 46, c)
+		for x in range(3, 92, 12):
+			Px.ell(img, x, 18, 1.8, 1.8, Color("fff6fa")); Px.ell(img, x + 6, 32, 1.8, 1.8, Color("fff6fa"))
+		for x in range(0, 92, 6):
+			Px.r(img, x + 2, 0, 2, 2, Color("8a96a6"))
+		return Px.outline(img, Color("c77894")))
+
+static func water_drop() -> ImageTexture:
+	return _c("water_drop", func():
+		var img := Px.blank(2, 6)
+		Px.r(img, 0, 0, 2, 6, Color(0.72, 0.88, 1.0, 0.85)); Px.r(img, 0, 0, 1, 3, Color(1, 1, 1, 0.9))
+		return img)
+
+## จอมือถือ (กรอบ) 44×80
+static func phone_frame() -> ImageTexture:
+	return _c("phone_frame", func():
+		var img := Px.blank(44, 80)
+		Px.r(img, 0, 0, 44, 80, Color("2b2b38"))
+		Px.r(img, 3, 8, 38, 64, Color(0, 0, 0, 0))
+		Px.r(img, 18, 3, 8, 2, Color("4a4a5a")); Px.ell(img, 22, 76, 3, 2, Color("4a4a5a"))
+		return img)
+
+## ม้านั่ง/เก้าอี้โรงหนัง (มองจากด้านหลัง)
+static func cinema_seat(c: Color = Color("b8323a")) -> ImageTexture:
+	return _c("cseat_%s" % c.to_html(), func():
+		var img := Px.blank(20, 22)
+		Px.r(img, 2, 0, 16, 14, c); Px.r(img, 2, 0, 16, 2, c.lightened(0.2)); Px.r(img, 3, 3, 14, 1, c.darkened(0.2))
+		Px.r(img, 0, 8, 3, 10, c.darkened(0.3)); Px.r(img, 17, 8, 3, 10, c.darkened(0.3))
+		Px.r(img, 2, 14, 16, 4, c.darkened(0.15))
+		Px.r(img, 4, 18, 2, 4, Color("3a3a44")); Px.r(img, 14, 18, 2, 4, Color("3a3a44"))
+		return Px.outline(img, Color("2a1418")))
+
+## เป็ด (ว่ายน้ำ) · ปลาโดด
+static func duck(f: int = 0) -> ImageTexture:
+	return _c("duck_%d" % (f % 2), func():
+		var img := Px.blank(14, 10)
+		Px.ell(img, 7, 6, 6, 3, Color("fbfbf7")); Px.ell(img, 11, 3, 2.4, 2.4, Color("fbfbf7"))
+		Px.r(img, 13, 3, 2, 1, Color("f2a33a")); Px.p(img, 11, 2, Color("2b2b38"))
+		Px.r(img, 2, 8 + (f % 2), 10, 1, Color(0.7, 0.85, 1.0, 0.7))
+		return Px.outline(img, Color("5a6070")))
+
+static func ice_cart() -> ImageTexture:
+	return _c("ice_cart", func():
+		var img := Px.blank(34, 34)
+		Px.r(img, 2, 14, 28, 14, Color("f6f7fa")); Px.r(img, 2, 14, 28, 3, Color("8ad0ff"))
+		Px.r(img, 6, 19, 20, 6, Color("f7a8c4"))
+		Px.ell(img, 8, 30, 3.5, 3.5, Color("3a3a44")); Px.ell(img, 24, 30, 3.5, 3.5, Color("3a3a44"))
+		Px.r(img, 15, 0, 2, 14, Color("8a96a6"))
+		for x in 22:
+			Px.r(img, 5 + x, 2, 1, 4, Color("f39bbd") if (x / 3) % 2 == 0 else Color("fbfbf7"))
+		Px.r(img, 30, 16, 3, 2, Color("8a96a6"))
+		return Px.outline(img, Color("4a4a55")))

@@ -47,7 +47,8 @@ func _ready() -> void:
 	for o in Chars.OUTFITS:
 		if o.id == G.look.outfit and G.dressed:
 			outfit_name = o.name
-	var eve := {"grill": "กินหมูกะทะกับเอยและน้ำหนาว 🔥", "grab": "สั่ง Grab มากินที่ห้อง 🛵", "market": "เดินตลาดกังไนท์คนเดียว 🏮"}.get(G.evening, "-")
+	var eve: String = {"grill": "กินหมูกะทะกับเอยและน้ำหนาว 🔥", "grab": "สั่ง Grab มากินที่ห้อง 🛵", "market": "เดินตลาดกังไนท์คนเดียว 🏮",
+		"movie": "ดูหนังกับเอยและน้ำหนาว 🎬", "park": "เดินเล่นสวนสาธารณะริมบึง 🌳" + (" กับเพื่อน ๆ" if G.flags.get("with_friends", false) else " คนเดียว")}.get(G.evening, "-")
 	var lines := "📍 ไปที่: [b]%s[/b]\n👗 ชุด: [b]%s[/b]\n🌇 ตอนเย็น: [b]%s[/b]" % [place_txt, outfit_name, eve]
 	if G.flags.has("grill"):
 		var g: Dictionary = G.flags.grill

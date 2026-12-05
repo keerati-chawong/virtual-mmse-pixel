@@ -605,7 +605,31 @@ func _evening_look(animated: bool) -> void:
 			omni(l.position + Vector3(0, 3.3, 0.3), Color("ffd08a"), 1.0, 3.5)
 
 
+## เย็นนี้: เพื่อนมาชวนแบบสุ่ม (ไม่ได้มาทุกวัน) — ถ้ามา สุ่มว่าจะชวนไปไหน
+const FRIEND_CHANCE := 0.6
+const EVENTS := {
+	"grill": {"a": "หิวมากกก ไปกินหมูกะทะกันไหม ร้านหลังมอ 🔥", "b": "ไปด้วยกันนะ~ แข่งกันย่างเลย ใครได้กินเยอะสุดชนะ!",
+		"opt": "ไปกินหมูกะทะกับเอยและน้ำหนาว 🔥", "yes": "เย้! ไปกันนน~ 🐷🔥"},
+	"movie": {"a": "วันนี้หนังเข้าใหม่! ไปดูหนังกันไหม มีรอบหนึ่งทุ่มพอดี 🎬", "b": "ป๊อปคอร์นถังใหญ่ แบ่งกันกินนะ~ 🍿",
+		"opt": "ไปดูหนังกับเอยและน้ำหนาว 🎬", "yes": "ไปกันเลย จองที่นั่งแถวกลางให้แล้ว~ 🎟"},
+	"park": {"a": "เย็นนี้อากาศดีมาก ไปเดินเล่นสวนสาธารณะริมบึงกันไหม 🌳", "b": "มีรถไอติมด้วยนะ แล้วก็ไปให้อาหารปลากัน~ 🐟",
+		"opt": "ไปเดินเล่นสวนสาธารณะกับเอยและน้ำหนาว 🌳", "yes": "เย้~ ไปเดินรับลมกัน ถ่ายรูปพระอาทิตย์ตกด้วย 📸"},
+}
+
 func _friends_arrive() -> void:
+	var come := randf() < FRIEND_CHANCE
+	if G.force_event != "":
+		come = G.force_event != "none"
+	if not come:
+		await _alone_evening()
+		return
+	var ev := G.force_event
+	if not EVENTS.has(ev):
+		var pool := EVENTS.keys()
+		var last: String = G.diary[-1].get("evening", "") if G.diary.size() > 0 else ""
+		if pool.size() > 1:
+			pool.erase(last)
+		ev = pool.pick_random()
 	lock()
 	var outfit := "student" if place == "faculty" else "nurse"
 	var la := Chars.aoey()
@@ -629,30 +653,64 @@ func _friends_arrive() -> void:
 	n.face("side", true)
 	unlock()
 	var me := G.cur_look()
+	var e: Dictionary = EVENTS[ev]
 	await dlg.say("เอย", "เย้~ เลิกแล้วว! เหนื่อยมั้ยแก 🙌", la, "happy")
-	await dlg.say("น้ำหนาว", "หิวมากกก ไปกินหมูกะทะกันไหม ร้านหลังมอ 🔥", ln, "happy")
-	await dlg.say("เอย", "ไปด้วยกันนะ~ แข่งกันย่างเลย ใครได้กินเยอะสุดชนะ!", la, "happy")
+	await dlg.say("น้ำหนาว", e.a, ln, "happy")
+	await dlg.say("เอย", e.b, la, "happy")
 	var c := await dlg.choose("ฉัน", "เย็นนี้ทำอะไรดีนะ...", [
-		"ไปกินหมูกะทะกับเอยและน้ำหนาว 🔥",
+		e.opt,
 		"กลับห้องไปสั่ง Grab กินคนเดียว 🛵",
 		"ไปเดินตลาดกังไนท์คนเดียว 🏮",
 	], me)
 	match c:
 		0:
-			G.evening = "grill"
-			await dlg.say("เอย", "เย้! ไปกันนน~ 🐷🔥", la, "happy")
+			await dlg.say("เอย", e.yes, la, "happy")
 			dlg.close()
-			G.goto("travel", {"to": "grill", "tod": "sunset", "next": "grill"})
+			_go_event(ev, true)
 		1:
-			G.evening = "grab"
 			await dlg.say("น้ำหนาว", "โอเค พักผ่อนเยอะ ๆ นะ ไว้คราวหน้าไปด้วยกัน!", ln, "happy")
 			dlg.close()
-			G.goto("travel", {"to": "home", "tod": "sunset", "next": "dorm", "args": {"mode": "night", "sub": "grab"}})
+			_go_event("grab", false)
 		2:
-			G.evening = "market"
 			await dlg.say("เอย", "ตลาดกังไนท์! ฝากซื้อหมูปิ้งด้วยน้า 😆", la, "happy")
 			dlg.close()
-			G.goto("travel", {"to": "market", "tod": "sunset", "next": "market"})
+			_go_event("market", false)
+
+
+## เพื่อนไม่ว่าง → ไลน์มาบอก แล้วเลือกเองว่าจะไปไหน
+func _alone_evening() -> void:
+	var me := G.cur_look()
+	S.play("blip")
+	var v := UI.vbox(8)
+	var excuses := [
+		["เอย", "วันนี้ต้องอ่านหนังสือสอบ Pharm พรุ่งนี้ 😭 ไม่ได้ไปไหนแล้วว"],
+		["น้ำหนาว", "ขึ้นเวรดึกต่อเลยแก ไว้วันหลังน้า 🥲"],
+		["เอย", "กลับบ้านต่างจังหวัดแป๊บนึง พรุ่งนี้เจอกัน~"],
+		["น้ำหนาว", "ทำรายงานกลุ่มอยู่ ยังไม่เสร็จเลย 😵"],
+	]
+	excuses.shuffle()
+	for x in excuses.slice(0, 2):
+		v.add_child(UI.rich("[b]%s:[/b] %s" % x, 19))
+	await popup("💬 ไลน์กลุ่ม “แก๊ง 3 สาวพยาบาล”", v, ["โอเค~"], 640)
+	await dlg.say("ฉัน", "วันนี้เพื่อนไม่ว่างกันเลย ... งั้นไปไหนคนเดียวดีนะ", me)
+	var c := await dlg.choose("ฉัน", "เย็นนี้ทำอะไรดีนะ...", [
+		"กลับห้องไปสั่ง Grab 🛵",
+		"ไปเดินตลาดกังไนท์คนเดียว 🏮",
+		"ไปเดินเล่นสวนสาธารณะคนเดียว 🌳",
+	], me)
+	dlg.close()
+	_go_event(["grab", "market", "park"][c], false)
+
+
+func _go_event(ev: String, with_friends: bool) -> void:
+	G.evening = ev
+	G.flags["with_friends"] = with_friends
+	match ev:
+		"grill": G.goto("travel", {"to": "grill", "tod": "sunset", "next": "grill"})
+		"movie": G.goto("travel", {"to": "cinema", "tod": "sunset", "next": "cinema"})
+		"park": G.goto("travel", {"to": "park", "tod": "sunset", "next": "park", "args": {"friends": with_friends}})
+		"grab": G.goto("travel", {"to": "home", "tod": "sunset", "next": "dorm", "args": {"mode": "night", "sub": "grab"}})
+		_: G.goto("travel", {"to": "market", "tod": "sunset", "next": "market"})
 
 
 func tick(delta: float) -> void:

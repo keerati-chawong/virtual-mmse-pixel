@@ -20,6 +20,7 @@ func run(m: Node, d: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	S.enabled = false
 	G.reset_all()
+	G.force_event = {"grill": "grill", "grab": "grill", "market": "grill", "movie": "movie", "park": "park", "park_solo": "none"}.get(route, "grill")
 	await wait(0.6)
 	await shot("title")
 	await flow()
@@ -124,6 +125,12 @@ func flow() -> void:
 	await wait(0.2)
 	await shot("wardrobe_custom")
 	w.tab = 1
+	w.look.outfit = "hoodie"; w.look.hat = "band"
+	w._rebuild()
+	await wait(0.2)
+	await shot("wardrobe_fashion")
+	w.look.outfit = "nurse" if place != "faculty" else "student"; w.look.hat = "auto"
+	w.tab = 2
 	w._rebuild()
 	await wait(0.2)
 	await shot("wardrobe_face")
@@ -179,14 +186,25 @@ func flow() -> void:
 	await until(func(): return dlg().visible, 10, "evening line")
 	await wait(0.3)
 	await skip()
-	await until(func(): return dlg().visible, 10, "friends")
-	await wait(0.5)
-	await shot("friends_arrive")
-	await skip()
-	await wait(0.3)
-	await shot("evening_choice")
-	var opt: int = {"grill": 0, "grab": 1, "market": 2}[route]
-	dlg()._picked.emit(opt)
+	if route == "park_solo":
+		await until(func(): return cur().pop_depth > 0, 10, "line popup")
+		await wait(0.4)
+		await shot("line_group")
+		cur()._pop_closed.emit(0)
+		await wait(0.3)
+		await skip()
+		await until(func(): return dlg()._waiting_choice, 10, "alone choice")
+		await shot("evening_choice")
+		dlg()._picked.emit(2)
+	else:
+		await until(func(): return dlg().visible, 10, "friends")
+		await wait(0.5)
+		await shot("friends_arrive")
+		await skip()
+		await wait(0.3)
+		await shot("evening_choice")
+		var opt: int = {"grill": 0, "grab": 1, "market": 2, "movie": 0, "park": 0}[route]
+		dlg()._picked.emit(opt)
 	await wait(0.3)
 	await skip()
 	await screen_is("travel")
@@ -196,6 +214,8 @@ func flow() -> void:
 		"grill": await _grill()
 		"grab": await _grab()
 		"market": await _market()
+		"movie": await _movie()
+		"park", "park_solo": await _park()
 
 
 func _grill() -> void:
@@ -237,14 +257,86 @@ func _grab() -> void:
 	var dm = cur()
 	dm.player.global_position = Vector3(3.3, 0, 0.95)
 	dm.on_item("door")
-	await wait(0.8)
-	await shot("grab_rider")
+	await screen_is("hall")
+	await wait(1.0)
+	await shot("hall")
 	await skip()
+	await wait(2.5)
+	await shot("hall_rider")
+	for i in 50:
+		if cur().got:
+			break
+		await skip()
+		await wait(0.3)
+	await until(func(): return cur().got, 15, "food")
+	await wait(0.5)
+	await shot("hall_got")
+	cur().on_item("door")
+	await screen_is("dorm")
+	await wait(1.0)
+	await skip()
+	dm = cur()
 	dm.on_item("table")
-	await wait(1.2)
+	await wait(2.2)
 	await shot("grab_eat")
+	await until(func(): return dlg().visible, 15, "after eat")
 	await skip()
-	await _bed()
+	await _menu(1)
+
+
+func _movie() -> void:
+	await screen_is("cinema")
+	await wait(1.0)
+	await shot("cinema_arrive")
+	await skip()
+	await pick(1)
+	await skip()
+	var cn = cur()
+	await wait(0.4)
+	await shot("cinema_walk")
+	cn.on_item("seat")
+	await wait(3.0)
+	await shot("cinema_playing")
+	await until(func(): return cn.get_children().any(func(c): return c is ColorRect and c.mouse_filter == Control.MOUSE_FILTER_STOP), 12, "popcorn")
+	await wait(1.0)
+	await shot("cinema_popcorn")
+	await until(func(): return dlg().visible, 25, "movie end")
+	await shot("cinema_end")
+	await skip()
+	await screen_is("travel")
+	await _night_end(2)
+
+
+func _park() -> void:
+	await screen_is("park")
+	await wait(1.0)
+	await shot("park_arrive")
+	await skip()
+	var pk = cur()
+	pk.player.global_position = Vector3(-4.5, 0, -0.6)
+	pk.on_item("bench")
+	await wait(2.6)
+	await shot("park_bench")
+	await skip()
+	pk.player.global_position = Vector3(6.6, 0, -0.4)
+	pk.on_item("icecream")
+	await skip()
+	await wait(1.6)
+	await shot("park_icecream")
+	await until(func(): return dlg().visible, 10, "icecream end")
+	await skip()
+	pk.player.global_position = Vector3(-1.0, 0, -0.8)
+	pk.on_item("photo")
+	await until(func(): return pk.pop_depth > 0, 10, "photo")
+	await wait(0.4)
+	await shot("park_photo")
+	pk._pop_closed.emit(0)
+	await wait(0.4)
+	await skip()
+	pk.player.global_position = Vector3(9.0, 0, 1.4)
+	pk.on_item("exit")
+	await screen_is("travel")
+	await _night_end(3)
 
 
 func _market() -> void:
@@ -272,21 +364,47 @@ func _market() -> void:
 	await screen_is("travel")
 	await wait(1.0)
 	await shot("travel_home_night")
-	await _night_end()
+	await _night_end(1)
 
 
-func _night_end() -> void:
+func _night_end(first: int = 0) -> void:
 	await screen_is("dorm")
 	await wait(1.2)
 	await shot("night_room")
 	await skip()
-	await _bed()
+	await _menu(first)
 
 
-func _bed() -> void:
+## เมนูก่อนนอน: ทำ 1 อย่าง (ถ้าไม่ใช่ “นอนเลย”) แล้วนอน
+func _menu(first: int) -> void:
+	await until(func(): return dlg()._waiting_choice, 10, "night menu")
+	await wait(0.3)
+	await shot("night_menu")
+	dlg()._picked.emit(first)
+	await wait(0.3)
 	var dm = cur()
-	dm.player.global_position = Vector3(-2.6, 0, -0.6)
-	dm.on_item("bed")
-	await pick(0)
+	match first:
+		0:
+			await pick(0)
+			await wait(2.4)
+			await shot("phone_movie")
+		1:
+			await wait(1.2)
+			for c in dm.get_children():
+				for g in c.find_children("*", "Control", true, false):
+					if g is Fx.PhoneGame:
+						g.auto = true
+			await wait(1.0)
+			await shot("phone_game")
+		2:
+			await until(func(): return dm.pop_depth > 0, 10, "review")
+			await wait(0.4)
+			await shot("review")
+			dm._pop_closed.emit(1)
+	if first != 3:
+		await until(func(): return dlg().visible, 20, "after activity")
+		await skip()
+		await until(func(): return dlg()._waiting_choice, 10, "night menu 2")
+		dlg()._picked.emit(3)
 	await screen_is("dayend")
 	await shot("day_end")

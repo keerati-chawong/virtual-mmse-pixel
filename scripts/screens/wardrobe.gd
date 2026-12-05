@@ -19,7 +19,9 @@ var acc_row: HFlowContainer
 var tab_clothes: VBoxContainer
 var tab_face: VBoxContainer
 var tab_btns: HBoxContainer
-var tab := 0
+var tab := 0             # 0 = ชุดทำงานจริง · 1 = แฟชั่น · 2 = หน้าตา
+var page_note: Label
+var page_title: Label
 var hair_row: HFlowContainer
 var hair_c_row: HFlowContainer
 var skin_row: HFlowContainer
@@ -35,6 +37,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	look = G.look.duplicate()
+	if Chars.outfit_info(str(look.get("outfit", "nurse"))).get("cat", "work") == "fashion":
+		tab = 1
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.6)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -96,7 +100,10 @@ func _ready() -> void:
 	# แท็บ 1: ชุด + ของแต่งตัว
 	tab_clothes = UI.vbox(5)
 	right.add_child(tab_clothes)
-	tab_clothes.add_child(_section("ชุดวันนี้"))
+	page_note = UI.wrap(UI.label("", 15, UI.MUTED, true))
+	tab_clothes.add_child(page_note)
+	page_title = _section("ชุด")
+	tab_clothes.add_child(page_title)
 	outfit_row = UI.flow(6)
 	tab_clothes.add_child(outfit_row)
 	bottom_row = UI.hbox(8)
@@ -156,13 +163,16 @@ func _rebuild() -> void:
 		if not look.has(k):
 			look[k] = "none" if k == "acc" else "auto"
 	UI.clear(tab_btns)
-	for i in 2:
-		var b := UI.btn(["👗 ชุด & ของแต่งตัว", "💇 หน้าตา & ทรงผม"][i], func(): tab = i; _rebuild(), "", 16)
+	for i in 3:
+		var b := UI.btn(["🩺 ชุดทำงานจริง", "👗 แฟชั่น", "💇 หน้าตา & ทรงผม"][i], func(): tab = i; _rebuild(), "", 16)
 		if tab == i:
 			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
 		tab_btns.add_child(b)
-	tab_clothes.visible = tab == 0
-	tab_face.visible = tab == 1
+	tab_clothes.visible = tab < 2
+	tab_face.visible = tab == 2
+	var cat := "work" if tab == 0 else "fashion"
+	page_title.text = "ชุดทำงาน / ฝึกปฏิบัติ" if tab == 0 else "ชุดแฟชั่น (ใส่เที่ยว ตอนเย็น วันหยุด)"
+	page_note.text = "ชุดตามระเบียบสำหรับขึ้นวอร์ด ลงชุมชน และเรียนที่คณะ — ใส่ให้ตรงกับเควสวันนี้" if tab == 0 else "ของแฟชั่นซื้อด้วย 🪙 เหรียญ ลองใส่ได้ก่อนซื้อ — ใส่ไปทำงานจริงไม่ได้นะ!"
 	var male: bool = look.get("sex", "f") == "m"
 	UI.clear(sex_row)
 	for sx in [["f", "👩 ผู้หญิง"], ["m", "👨 ผู้ชาย"]]:
@@ -173,7 +183,7 @@ func _rebuild() -> void:
 	coin_lbl.text = "🪙 %d เหรียญ" % Prof.coins()
 	UI.clear(outfit_row)
 	for o in Chars.OUTFITS:
-		if male and o.id == "dress":
+		if (male and o.id == "dress") or o.get("cat", "work") != cat:
 			continue
 		var l := look.duplicate()
 		l.outfit = o.id
@@ -193,9 +203,9 @@ func _rebuild() -> void:
 		if look.bottom == bt[0]:
 			b.add_theme_stylebox_override("normal", UI.tbox("slot_on", 12))
 		bottom_row.add_child(b)
-	_opt_row(hat_row, Chars.HATS, "hat")
-	_opt_row(shoe_row, Chars.SHOES, "shoes")
-	_opt_row(acc_row, Chars.ACCS, "acc")
+	_opt_row(hat_row, Chars.HATS, "hat", cat)
+	_opt_row(shoe_row, Chars.SHOES, "shoes", cat)
+	_opt_row(acc_row, Chars.ACCS, "acc", cat)
 	UI.clear(hair_row)
 	for h in Chars.HAIR_STYLES:
 		var l := look.duplicate()
@@ -288,9 +298,11 @@ func _set_sex(sx: String) -> void:
 
 
 ## แถวปุ่มตัวเลือกแบบข้อความ (หมวก รองเท้า เครื่องประดับ)
-func _opt_row(row: HFlowContainer, list: Array, key: String) -> void:
+func _opt_row(row: HFlowContainer, list: Array, key: String, cat: String = "") -> void:
 	UI.clear(row)
 	for it in list:
+		if cat != "" and it.get("cat", "both") != "both" and it.cat != cat:
+			continue
 		var lt := _lock_text(key, it.id)
 		var b := UI.btn(it.name + ("  " + lt if lt != "" else ""), func(): look[key] = it.id; _rebuild(), "", 14)
 		if str(look.get(key, "")) == it.id:

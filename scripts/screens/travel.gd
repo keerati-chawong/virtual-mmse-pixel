@@ -9,6 +9,8 @@ const DESTS := {
 	"grill": {"label": "ร้านหมูกะทะหลังมอ", "icon": "🔥"},
 	"market": {"label": "ตลาดกังไนท์", "icon": "🏮"},
 	"home": {"label": "หอพัก", "icon": "🏠"},
+	"cinema": {"label": "โรงหนังในห้าง", "icon": "🎬"},
+	"park": {"label": "สวนสาธารณะริมบึง", "icon": "🌳"},
 }
 const TIPS := [
 	"MMSE-Thai 2002 มี 11 ข้อ คะแนนเต็ม 30 — ต้องดูระดับการศึกษาของผู้ป่วยก่อนแปลผล",
@@ -206,6 +208,18 @@ func _scene() -> Image:
 				Px.ell(img, 252 + i * 14, 106, 5, 3, Color("4a4a55"))
 			for i in 3:
 				Px.ell(img, 260 + i * 20, 70 - i * 3, 4, 3, Color(1, 1, 1, 0.5))
+		"cinema":
+			Px.r(img, 222, 56, 110, 64, Color("e8e2f0") if tod == "day" else Color("c8b8c8"))
+			Px.r(img, 222, 56, 110, 10, Color("3a2a5a"))
+			Px.r(img, 250, 46, 54, 14, Color("e0453a")); Px.r(img, 254, 50, 46, 6, Color("ffd36b"))
+			for wx in range(230, 326, 16):
+				Px.r(img, wx, 76, 10, 14, Color("8fc1e6"))
+			Px.r(img, 266, 98, 22, 22, Color("4a5278"))
+		"park":
+			Px.ell(img, 278, 112, 56, 10, Color("6ab0e0")); Px.ell(img, 278, 112, 50, 7, Color("8ad0f5"))
+			for i in 5:
+				Px.ell(img, 226 + i * 26, 92 - (i % 2) * 6, 11, 13, Color("4f9e62")); Px.r(img, 225 + i * 26, 100, 3, 12, Color("7a5236"))
+			Px.ell(img, 300, 112, 2.5, 1.5, Color("fbfbf7"))
 		"home":
 			Px.r(img, 240, 50, 70, 70, Color("f2e8d8") if tod != "night" else Color("5a5878"))
 			for wy in range(58, 116, 12):
