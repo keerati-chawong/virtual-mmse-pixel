@@ -11,6 +11,7 @@ var time_label: Label
 var mood_label: Label
 var mood_bar: ProgressBar
 var hint: Label
+var coin_label: Label
 
 
 func _ready() -> void:
@@ -61,6 +62,8 @@ func _ready() -> void:
 	mood_label = UI.label("", 13, UI.INK_2, true)
 	mh.add_child(mood_label)
 	rv.add_child(mh)
+	coin_label = UI.label("", 15, Color("a8740c"), true)
+	rv.add_child(coin_label)
 
 	hint = UI.label("WASD / ลูกศร = เดิน   ·   คลิก = เดินไป / ใช้ของ   ·   E = ใช้ของที่อยู่ใกล้", 14, Color.WHITE, true)
 	hint.add_theme_constant_override("outline_size", 5)
@@ -70,6 +73,7 @@ func _ready() -> void:
 	hint.offset_top = -34
 	add_child(hint)
 	G.changed.connect(refresh)
+	Prof.coins_changed.connect(refresh)
 	refresh()
 
 
@@ -78,6 +82,7 @@ func refresh() -> void:
 	time_label.text = "🕖 " + G.clock()
 	mood_bar.value = G.mood
 	mood_label.text = str(G.mood)
+	coin_label.text = "🪙 %d เหรียญ" % Prof.coins()
 
 
 ## รายการเป้าหมาย: [[ข้อความ, เสร็จแล้วไหม], ...]

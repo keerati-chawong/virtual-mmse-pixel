@@ -20,6 +20,9 @@ config/icon="res://assets/logo_nursing.png"
 
 G="*res://scripts/game.gd"
 S="*res://scripts/sfx.gd"
+D="*res://scripts/mmse/data.gd"
+M="*res://scripts/mmse/run.gd"
+Prof="*res://scripts/profile.gd"
 
 [debug]
 

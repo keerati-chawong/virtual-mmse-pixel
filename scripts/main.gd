@@ -6,6 +6,7 @@ const SCREENS := {
 	"dorm": "res://scripts/world/dorm.gd",
 	"travel": "res://scripts/screens/travel.gd",
 	"outside": "res://scripts/world/outside.gd",
+	"assess": "res://scripts/world/assess.gd",
 	"market": "res://scripts/world/market.gd",
 	"grill": "res://scripts/screens/grill.gd",
 	"dayend": "res://scripts/screens/dayend.gd",
@@ -18,6 +19,8 @@ var fader: ColorRect
 var toast_panel: PanelContainer
 var toast_label: Label
 var toast_tw: Tween
+var ach_q: Array = []
+var ach_card: Control
 
 
 func _ready() -> void:
@@ -48,9 +51,10 @@ func _ready() -> void:
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast_panel)
 	G.toast.connect(_toast)
+	Prof.unlocked.connect(func(a): ach_q.append(a); _next_ach())
 	var args := OS.get_cmdline_user_args()
 	if args.has("--check"):
-		for d in ["res://scripts/", "res://scripts/screens/", "res://scripts/world/", "res://tools/"]:
+		for d in ["res://scripts/", "res://scripts/mmse/", "res://scripts/screens/", "res://scripts/world/", "res://tools/"]:
 			for f in DirAccess.get_files_at(d):
 				if f.ends_with(".gd"):
 					var sc = load(d + f)
@@ -64,6 +68,11 @@ func _ready() -> void:
 		var pv = load("res://tools/preview.gd").new()
 		add_child(pv)
 		pv.run.call_deferred(self, args[i + 1], args[i + 2], args[i + 3] if args.size() > i + 3 else "")
+		return
+	if args.has("--mmse"):
+		var mt = load("res://tools/mmse_test.gd").new()
+		add_child(mt)
+		mt.run.call_deferred(self, args[args.find("--mmse") + 1])
 		return
 	if args.has("--keytest"):
 		var kt = load("res://tools/keytest.gd").new()
@@ -125,6 +134,14 @@ func blink(cb: Callable, hold: float = 0.4) -> void:
 	tw.tween_property(fader, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(func(): fader.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	await tw.finished
+
+
+## การ์ด Achievement เด้งทีละใบ
+func _next_ach() -> void:
+	if is_instance_valid(ach_card) or ach_q.is_empty():
+		return
+	ach_card = Achievements.card(self, ach_q.pop_front())
+	ach_card.tree_exited.connect(func(): _next_ach.call_deferred())
 
 
 func _toast(msg: String) -> void:

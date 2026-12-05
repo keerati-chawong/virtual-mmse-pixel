@@ -36,7 +36,7 @@ func _ready() -> void:
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.custom_minimum_size = Vector2(96, 120)
+	face.custom_minimum_size = Vector2(124, 156)
 	face_frame.add_child(face)
 	h.add_child(face_frame)
 	var v := UI.vbox(6)
@@ -44,13 +44,13 @@ func _ready() -> void:
 	h.add_child(v)
 	name_tag = UI.frame("btn", 8)
 	name_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	name_label = UI.label("", 18, Color.WHITE, true)
+	name_label = UI.label("", 22, Color.WHITE, true)
 	name_label.add_theme_constant_override("outline_size", 4)
 	name_label.add_theme_color_override("font_outline_color", UI.INK)
 	name_tag.add_child(name_label)
 	v.add_child(name_tag)
-	text = UI.rich("", 21, UI.DIALOG_TEXT)
-	text.custom_minimum_size = Vector2(600, 64)
+	text = UI.rich("", 26, UI.DIALOG_TEXT)
+	text.custom_minimum_size = Vector2(600, 84)
 	v.add_child(text)
 	choices = UI.vbox(2)
 	v.add_child(choices)
@@ -72,15 +72,18 @@ func _layout() -> void:
 		return
 	# ถ้ายังไม่รู้ขนาดตัวเอง (เพิ่งสร้าง) ใช้ขนาดหน้าจอแทน กันกล่องไปอยู่นอกจอ
 	var area := size if size.x > 100 and size.y > 100 else get_viewport_rect().size
-	var w := minf(area.x - 40, 1040)
+	var w := minf(area.x - 40, 1180)
 	box.custom_minimum_size.x = w
 	# ล็อกความกว้างข้อความไว้ กันตัดบรรทัดแคบ ๆ จนกล่องสูงเกินจอ
-	text.custom_minimum_size.x = maxf(240.0, w - (170.0 if face_frame.visible else 50.0))
+	text.custom_minimum_size.x = maxf(240.0, w - (200.0 if face_frame.visible else 50.0))
 	choices.custom_minimum_size.x = text.custom_minimum_size.x
 	box.reset_size()
 	box.position = Vector2((area.x - box.size.x) * 0.5, area.y - box.size.y - 18)
 	if box.size.y > area.y * 0.6:
 		_relayout_again.call_deferred()
+	# ขนาดข้อความ/ปุ่มตัวเลือกจะคำนวณเสร็จในเฟรมถัดไป → จัดซ้ำอีกครั้ง กันกล่องสูงค้าง
+	if is_inside_tree() and not get_tree().process_frame.is_connected(_relayout_again):
+		get_tree().process_frame.connect(_relayout_again, CONNECT_ONE_SHOT)
 
 
 func _relayout_again() -> void:
@@ -94,6 +97,8 @@ func is_open() -> bool:
 
 func _show(who: String, msg: String, look: Dictionary, expr: String) -> void:
 	visible = true
+	if who == "ฉัน":   # ตัวละครผู้ชาย → ครับ/ผม
+		msg = M.polite(msg)
 	name_tag.visible = who != ""
 	name_label.text = who
 	face_frame.visible = not look.is_empty()
@@ -131,7 +136,7 @@ func choose(who: String, msg: String, options: Array, look: Dictionary = {}, exp
 	UI.clear(choices)
 	_show(who, msg, look, expr)
 	for i in options.size():
-		var b := UI.btn("%d. %s" % [i + 1, options[i]], func(): _picked.emit(i), "opt", 19)
+		var b := UI.btn("%d. %s" % [i + 1, M.polite(str(options[i]))], func(): _picked.emit(i), "opt", 23)
 		choices.add_child(b)
 	_layout.call_deferred()
 	var r: int = await _picked

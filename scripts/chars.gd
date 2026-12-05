@@ -65,6 +65,7 @@ const SCRUBS := {
 const HATS := [
 	{"id": "auto", "name": "ตามชุด"}, {"id": "none", "name": "ไม่สวม"}, {"id": "cap", "name": "หมวกพยาบาล"},
 	{"id": "scrub", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "name": "ที่คาดผมโบว์"}, {"id": "sun", "name": "หมวกปีกกว้าง"},
+	{"id": "helmet", "name": "หมวกกันน็อก (กันอาจารย์เขก)"},
 ]
 const SHOES := [
 	{"id": "auto", "name": "ตามชุด"}, {"id": "white", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "name": "หนังดำ"},
@@ -92,10 +93,10 @@ static var _cache := {}
 
 
 static func default_look() -> Dictionary:
-	return {"hair": "bun", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "nurse", "bottom": "skirt", "hat": "auto", "shoes": "auto", "acc": "none"}
+	return {"sex": "f", "hair": "bun", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "nurse", "bottom": "skirt", "hat": "auto", "shoes": "auto", "acc": "none"}
 
 static func sig(l: Dictionary) -> String:
-	return "%s|%d|%d|%d|%s|%s|%s|%s|%s" % [l.get("hair", "bun"), l.get("hair_c", 0), l.get("skin", 1), l.get("eyes", 0), l.get("outfit", "nurse"), l.get("bottom", "skirt"), l.get("hat", "auto"), l.get("shoes", "auto"), l.get("acc", "none")]
+	return "%s|%s|%d|%d|%d|%s|%s|%s|%s|%s" % [l.get("sex", "f"), l.get("hair", "bun"), l.get("hair_c", 0), l.get("skin", 1), l.get("eyes", 0), l.get("outfit", "nurse"), l.get("bottom", "skirt"), l.get("hat", "auto"), l.get("shoes", "auto"), l.get("acc", "none")]
 
 
 static func frame(look: Dictionary, dir: String = "down", f: int = 0) -> ImageTexture:
@@ -124,7 +125,15 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 	var style: String = l.get("hair", "bun")
 	var outfit: String = l.get("outfit", "nurse")
 	var bottom: String = l.get("bottom", "skirt")
+	var male: bool = l.get("sex", "f") == "m"
+	if male:
+		# ผู้ชาย: กางเกงเสมอ · ไม่มีเดรส · ไม่มีหมวกพยาบาลอัตโนมัติ
+		bottom = "pants"
+		if outfit == "dress":
+			outfit = "casual"
 	var o := _outfit_colors(outfit, bottom)
+	if male:
+		o.cap = false
 	_apply_shoes(o, l.get("shoes", "auto"))
 	var hat: String = l.get("hat", "auto")
 	if hat == "auto":
@@ -139,7 +148,7 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 	_torso(img, dir, f, skin, o)
 	_head(img, dir, skin)
 	if dir != "up":
-		_face(img, dir, skin, eye, expr)
+		_face(img, dir, skin, eye, expr, male)
 	if acc == "stetho":
 		_stetho(img, dir)
 	_hair_front(img, style, dir, hair)
@@ -150,6 +159,7 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 		"scrub": _scrub_cap(img, dir)
 		"band": _band(img, dir)
 		"sun": _sun_hat(img, dir)
+		"helmet": _helmet(img, dir)
 	if o.get("helmet", false):
 		_helmet(img, dir)
 	img = Px.outline(img, OUTL)
@@ -185,6 +195,10 @@ static func _outfit_colors(outfit: String, bottom: String) -> Dictionary:
 		"elder":   # ยายในชุมชน: เสื้อลายดอก + ผ้าถุง
 			return {"top": Color("c9a0dc"), "top_sh": Color("a982c0"), "trim": Color("f6e9fb"), "sleeve": "short", "dots": true,
 				"bottom": "skirt", "low": Color("6a4a8a"), "low_sh": Color("4e3468"), "legs": "skin",
+				"shoe": Color("8a5a44"), "shoe_sh": Color("6a4030")}
+		"elder_m":   # ตาในชุมชน: เสื้อม่อฮ่อม + กางเกงขาก๊วย
+			return {"top": Color("3d4f86"), "top_sh": Color("2c3a68"), "trim": Color("8fa0d0"), "sleeve": "short",
+				"bottom": "pants", "low": Color("4a4f5e"), "low_sh": Color("353946"), "legs": "skin",
 				"shoe": Color("8a5a44"), "shoe_sh": Color("6a4030")}
 		"patient":   # ชุดผู้ป่วย
 			return {"top": Color("a8d8cf"), "top_sh": Color("82bcb1"), "trim": Color("e6f6f3"), "sleeve": "short",
@@ -234,9 +248,10 @@ static func _head(img: Image, dir: String, s: Dictionary) -> void:
 		Px.p(img, 19, 12, s.c)
 
 
-static func _face(img: Image, dir: String, s: Dictionary, eye: Color, expr: String) -> void:
+static func _face(img: Image, dir: String, s: Dictionary, eye: Color, expr: String, male: bool = false) -> void:
 	var eye_d := eye.darkened(0.35)
 	var happy := expr == "happy"
+	var blush := BLUSH if not male else (s.c as Color).darkened(0.06)
 	if dir == "down":
 		for ex: int in [8, 14]:
 			if happy or expr == "closed":
@@ -245,7 +260,9 @@ static func _face(img: Image, dir: String, s: Dictionary, eye: Color, expr: Stri
 				Px.p(img, ex, 11, LASH); Px.p(img, ex + 1, 11, LASH)
 				Px.p(img, ex, 12, Color.WHITE); Px.p(img, ex + 1, 12, eye)
 				Px.p(img, ex, 13, eye); Px.p(img, ex + 1, 13, eye_d)
-		Px.p(img, 7, 14, BLUSH); Px.p(img, 16, 14, BLUSH)
+		Px.p(img, 7, 14, blush); Px.p(img, 16, 14, blush)
+		if male:   # คิ้วเข้ม
+			Px.r(img, 7, 9, 3, 1, LASH); Px.r(img, 14, 9, 3, 1, LASH)
 		if happy:
 			Px.p(img, 11, 15, MOUTH); Px.p(img, 12, 15, MOUTH); Px.p(img, 11, 16, Color("e98a8a")); Px.p(img, 12, 16, Color("e98a8a"))
 		elif expr == "oh":
@@ -259,7 +276,9 @@ static func _face(img: Image, dir: String, s: Dictionary, eye: Color, expr: Stri
 			Px.p(img, 15, 11, LASH); Px.p(img, 16, 11, LASH)
 			Px.p(img, 15, 12, Color.WHITE); Px.p(img, 16, 12, eye)
 			Px.p(img, 15, 13, eye); Px.p(img, 16, 13, eye_d)
-		Px.p(img, 16, 14, BLUSH)
+		Px.p(img, 16, 14, blush)
+		if male:
+			Px.r(img, 15, 9, 3, 1, LASH)
 		Px.p(img, 17, 15, MOUTH)
 
 

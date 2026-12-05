@@ -74,6 +74,7 @@ func _ready() -> void:
 		S.enabled = not S.enabled
 		snd.text = "🔊 เสียง: เปิด" if S.enabled else "🔇 เสียง: ปิด")
 	row.add_child(snd)
+	row.add_child(UI.btn("🏆 Achievement", func(): add_child(Achievements.new()), "", 14))
 	if OS.has_feature("web"):
 		row.add_child(UI.btn("เล่นเดโมเวอร์ชันเก่า", func(): OS.shell_open("legacy/index.html"), "", 14))
 	menu.add_child(row)

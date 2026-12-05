@@ -130,6 +130,7 @@ func reset_all() -> void:
 	grill_best = 0
 	diary = []
 	look = Chars.default_look()
+	Prof.reset()
 	start_day(false)
 	if FileAccess.file_exists(SAVE):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
