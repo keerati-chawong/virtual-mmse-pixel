@@ -19,10 +19,10 @@ func build() -> void:
 	G.time_min = maxi(G.time_min, 8 * 60)
 	env.background_color = Color("9fd3f0")
 	env.ambient_light_color = Color("eef4ff")
-	env.ambient_light_energy = 0.46
-	env.adjustment_contrast = 1.05
-	env.adjustment_saturation = 1.1
-	env.tonemap_exposure = 0.96
+	env.ambient_light_energy = 0.38
+	env.adjustment_contrast = 1.14
+	env.adjustment_saturation = 1.14
+	env.tonemap_exposure = 0.9
 	env.glow_enabled = false
 	sun.light_energy = 0.72
 	sun.rotation_degrees = Vector3(-50, -30, 0)
@@ -135,7 +135,7 @@ func _bldg(pos: Vector3, sz: Vector3, wall: Color, glass: Color, roof_c: Color =
 
 
 func _hospital() -> void:
-	env.tonemap_exposure = 0.9
+	env.tonemap_exposure = 0.86
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
@@ -359,7 +359,7 @@ func _community_outskirts() -> void:
 
 
 func _faculty() -> void:
-	env.tonemap_exposure = 0.9
+	env.tonemap_exposure = 0.86
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	var fm := mat(Tex.facade(Color("ebe2d2"), Color("8fb6d6")), 32)
