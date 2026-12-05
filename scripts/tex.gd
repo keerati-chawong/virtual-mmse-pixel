@@ -1020,7 +1020,7 @@ static func penta_drawing(kind: String) -> ImageTexture:
 		var img := Px.blank(64, 36)
 		Px.r(img, 0, 0, 64, 36, Color("fdfcf8"))
 		var a := [Vector2i(4, 16), Vector2i(16, 6), Vector2i(28, 16), Vector2i(24, 30), Vector2i(8, 30)]
-		var off: Vector2i = {"good": Vector2i(16, 0), "shaky": Vector2i(16, 0), "far": Vector2i(32, 0), "corner": Vector2i(24, 3), "quad": Vector2i(16, 0)}.get(kind, Vector2i(16, 0))
+		var off: Vector2i = {"good": Vector2i(16, 0), "shaky": Vector2i(16, 0), "far": Vector2i(32, 0), "corner": Vector2i(24, 3), "quad": Vector2i(16, 0), "tri": Vector2i(21, 4)}.get(kind, Vector2i(16, 0))
 		_poly(img, a, Vector2i.ZERO, kind == "shaky")
 		if kind == "quad":
 			_poly(img, [Vector2i(4, 16), Vector2i(16, 6), Vector2i(24, 30), Vector2i(8, 30)], off, false)
@@ -1040,8 +1040,10 @@ static func _poly(img: Image, pts: Array, off: Vector2i, shaky: bool) -> void:
 		else:
 			Px.line(img, a.x, a.y, b.x, b.y, c)
 
-## ปฏิทินแขวนผนัง กรกฎาคม 2569 วงวันที่ 28
-static func mmse_calendar() -> ImageTexture:
+## ปฏิทินแขวนผนัง กรกฎาคม 2569 วงวันที่ 28 · kind "oct" = ตุลาคม 2569 วงวันที่ 26 (เคส 2)
+static func mmse_calendar(kind: String = "") -> ImageTexture:
+	if kind == "oct":
+		return _mmse_calendar_oct()
 	return _c("mmse_cal", func():
 		var img := Px.blank(30, 34)
 		Px.r(img, 0, 2, 30, 32, Color("fbfbf7"))
@@ -1059,6 +1061,41 @@ static func mmse_calendar() -> ImageTexture:
 		Px.line(img, 9, 27, 13, 27, Color("d8453b")); Px.line(img, 9, 31, 13, 31, Color("d8453b"))
 		Px.line(img, 9, 27, 9, 31, Color("d8453b")); Px.line(img, 13, 27, 13, 31, Color("d8453b"))
 		return Px.outline(img, Color("5a4030")))
+
+static func _mmse_calendar_oct() -> ImageTexture:
+	return _c("mmse_cal_oct", func():
+		var img := Px.blank(30, 34)
+		Px.r(img, 0, 2, 30, 32, Color("fbfbf7"))
+		Px.r(img, 0, 2, 30, 8, Color("e08a3c"))
+		Px.r(img, 6, 0, 2, 4, Color("5a5a66")); Px.r(img, 22, 0, 2, 4, Color("5a5a66"))
+		Px.r(img, 4, 4, 22, 3, Color("fff6ec"))   # หัว "ต.ค. 2569"
+		for row in 5:
+			for col in 7:
+				var n := row * 7 + col - 3        # 1 ต.ค. 2569 = วันพฤหัสบดี
+				if n < 1 or n > 31:
+					continue
+				var x := 2 + col * 4
+				var y := 12 + row * 4
+				Px.r(img, x, y, 2, 2, (Color("d8556b") if col == 0 else Color("5d6b7c")) if n != 26 else Color("d8453b"))
+		Px.line(img, 5, 27, 9, 27, Color("d8453b")); Px.line(img, 5, 31, 9, 31, Color("d8453b"))
+		Px.line(img, 5, 27, 5, 31, Color("d8453b")); Px.line(img, 9, 27, 9, 31, Color("d8453b"))
+		Px.r(img, 25, 28, 3, 3, Color("f2c14e"))   # ดวงจันทร์เต็มดวง (ขึ้น 15 ค่ำ · ออกพรรษา)
+		return Px.outline(img, Color("5a4030")))
+
+## หน้าต่างปลายฝนต้นหนาว (ปลายตุลาคม): ฟ้าโปร่ง นาข้าวออกรวงเหลือง
+static func cool_window() -> ImageTexture:
+	return _c("cool_win", func():
+		var img := Px.blank(48, 36)
+		Px.r(img, 0, 0, 48, 36, Color("e8edf2"))
+		for y in 32:
+			Px.r(img, 2, 2 + y, 44, 1, Color("8cc2ea").lerp(Color("d9ecf7"), y / 32.0))
+		Px.ell(img, 14, 8, 6, 2, Color("ffffff")); Px.ell(img, 33, 11, 7, 2, Color("f4f8fb"))
+		Px.ell(img, 10, 26, 9, 7, Color("5f9a58")); Px.ell(img, 38, 27, 10, 6, Color("6aa35c"))
+		Px.r(img, 2, 28, 44, 6, Color("d9b84a"))
+		for x in range(3, 46, 3):
+			Px.r(img, x, 27, 1, 2, Color("c79a2e"))
+		Px.r(img, 23, 2, 2, 32, Color("e8edf2")); Px.r(img, 2, 17, 44, 2, Color("e8edf2"))
+		return Px.outline(img, Color("7b8a99")))
 
 ## หน้าต่างโรงพยาบาลมองเห็นฝนตก ต้นไม้เขียว (ฤดูฝน)
 static func rain_window() -> ImageTexture:

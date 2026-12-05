@@ -503,11 +503,11 @@ func _mmse_picker() -> void:
 	if m == 0:
 		return
 	var mode := "orient" if m == 1 else "full"
-	var case_k := M.draw_case(diff)
+	var setting := "comm" if place == "community" else "hosp"
+	var case_k := M.draw_case(diff, "", setting)
 	while true:
 		var sc := D.scenario(case_k)
 		var cv := UI.vbox(8)
-		var setting := "comm" if place == "community" else "hosp"
 		cv.add_child(UI.rich("🎲 สุ่มได้เคส [b]%s อายุ %d ปี[/b]  ·  ระดับ[b]%s[/b]\n[i]%s[/i]" % [sc.name, sc.age, D.diff_of(diff).t, sc.short], 20))
 		var st := UI.rich(D.story_of(sc, setting), 18)
 		var scroll := ScrollContainer.new()
@@ -519,7 +519,7 @@ func _mmse_picker() -> void:
 		if c == 0:
 			return
 		if c == 1:
-			case_k = M.draw_case(diff, case_k)
+			case_k = M.draw_case(diff, case_k, setting)
 			continue
 		break
 	M.start(place, diff, case_k, mode)

@@ -94,10 +94,10 @@ func _build_ward() -> void:
 	var nurse := {"hair": "bun", "hair_c": 0, "skin": 1, "eyes": 2, "outfit": "scrub_sky", "bottom": "pants", "hat": "scrub"}
 	wander(nurse, [Vector3(-4.4, 0, 0.6), Vector3(-2.0, 0, 0.4), Vector3(-2.0, 0, 0.9)], 0.4, Vector2(2.0, 4.0))
 	# ของบนผนังที่ใช้ตรวจคำตอบ
-	quad(Tex.rain_window(), Vector3(3.6, 1.65, -2.49), 0, 30, true)
+	quad(Tex.cool_window() if M.scn().get("cal", "") == "oct" else Tex.rain_window(), Vector3(3.6, 1.65, -2.49), 0, 30, true)
 	box(Vector3(1.7, 0.06, 0.18), Vector3(3.6, 1.04, -2.42), flat(Color("f6f7fa")), false)
-	quad(Tex.mmse_calendar(), Vector3(-0.2, 1.45, -2.49), 0, 30)
-	board("%s · ชั้น 5 · เตียง 12" % M.scn().ward, Vector3(1.4, 2.35, -2.45), Vector2(2.6, 0.38), Color("2f6fb8"), 13)
+	quad(Tex.mmse_calendar(M.scn().get("cal", "")), Vector3(-0.2, 1.45, -2.49), 0, 30)
+	board("%s · %s · เตียง 12" % [M.scn().get("hospital", M.scn().ward), M.scn().get("floor", "ชั้น 5")], Vector3(1.4, 2.35, -2.45), Vector2(2.6, 0.38), Color("2f6fb8"), 13)
 	omni(Vector3(3.6, 1.6, -1.9), Color("d8ecff"), 0.5, 3.2)
 	omni(Vector3(0.6, 2.6, -0.4), Color("fff6e8"), 0.3, 6.0)
 	light_shaft(Vector3(3.4, 0.9, -1.5), Vector2(0.7, 2.4), Vector3(-50, 0, 0), Color(0.85, 0.92, 1.0, 0.05))
@@ -178,8 +178,8 @@ func on_item(id: String) -> void:
 func _open_cal() -> void:
 	var v := UI.vbox(10)
 	var h := UI.hbox(16)
-	h.add_child(UI.pix(Tex.mmse_calendar(), 6))
-	h.add_child(UI.rich(D.CAL_TEXT, 18))
+	h.add_child(UI.pix(Tex.mmse_calendar(M.scn().get("cal", "")), 6))
+	h.add_child(UI.rich(D.cal_text(), 18))
 	h.get_child(1).custom_minimum_size.x = 520
 	v.add_child(h)
 	await popup("📅 ปฏิทิน", v, ["ปิด"], 760)
@@ -187,8 +187,8 @@ func _open_cal() -> void:
 func _open_win() -> void:
 	var v := UI.hbox(16)
 	if not M.is_comm():
-		v.add_child(UI.pix(Tex.rain_window(), 5))
-	var t := UI.rich(D.WIN_TEXT if not M.is_comm() else "ฟ้าครึ้ม มีฝนตกปรอย ๆ เมื่อเช้า ทุ่งนารอบบ้านเขียวชอุ่ม ชาวบ้านกำลังดำนา — ตรงกับ [b]ฤดูฝน[/b] ของช่วงเดือนกรกฎาคม", 18)
+		v.add_child(UI.pix(Tex.cool_window() if M.scn().get("cal", "") == "oct" else Tex.rain_window(), 5))
+	var t := UI.rich(D.win_text() if not M.is_comm() else "ฟ้าครึ้ม มีฝนตกปรอย ๆ เมื่อเช้า ทุ่งนารอบบ้านเขียวชอุ่ม ชาวบ้านกำลังดำนา — ตรงกับ [b]ฤดูฝน[/b] ของช่วงเดือนกรกฎาคม", 18)
 	t.custom_minimum_size.x = 420
 	v.add_child(t)
 	await popup("🌧 ข้างนอก", v, ["ปิด"], 720)
@@ -218,10 +218,13 @@ func after_build() -> void:
 	await dlg.say(pn, D.t("ได้{k} ถามมาได้เลย"), plook)
 	for part in M.parts():
 		await _part_intro(part)
-		match part.scr:
-			"time": await _orient(part)
-			"cmd": await _cmd(part)
-			_: await _spart(part)
+		if M.scripted():
+			await _sc_part(part)
+		else:
+			match part.scr:
+				"time": await _orient(part)
+				"cmd": await _cmd(part)
+				_: await _spart(part)
 		_update_pad()
 	dlg.close()
 	await dlg.say("ฉัน", M.polite(D.t("ขอบคุณมากนะคะ{c} เสร็จแล้วค่ะ พักผ่อนเยอะ ๆ นะคะ")), me, "happy")
@@ -255,7 +258,8 @@ func _briefing() -> void:
 	var story := UI.rich(D.story_of(sc, M.setting), 17)
 	story.custom_minimum_size = Vector2(680, 0)
 	v.add_child(story)
-	v.add_child(UI.rich("[color=#2f6fb8][b]วิธีเล่น:[/b][/color] เลือกวิธีถาม → ฟังคำตอบ → บันทึกคะแนนลงใบคะแนน · ในสถานการณ์นี้ วันนี้คือ [b]วันอังคารที่ 28 กรกฎาคม 2569[/b] · ตรวจคำตอบได้จาก ✦ ปฏิทิน · ข้างนอก · ป้ายที่อยู่", 16, UI.INK_2))
+	var how := "เลือกคำถาม (มีทั้งที่เหมาะสมและไม่เหมาะสม) → ฟังคำตอบ → บันทึกคะแนน" if M.scripted() else "เลือกวิธีถาม → ฟังคำตอบ → บันทึกคะแนนลงใบคะแนน"
+	v.add_child(UI.rich(("[color=#2f6fb8][b]วิธีเล่น:[/b][/color] %s · ในสถานการณ์นี้ วันนี้คือ [b]%s[/b] · ตรวจคำตอบได้จาก ✦ ปฏิทิน · ข้างนอก · ป้ายที่อยู่") % [how, D.date_text()], 16, UI.INK_2))
 	await popup("📋 ใบมอบหมายงาน — ประเมิน MMSE", v, ["เริ่มประเมิน ▶"], 780)
 
 
@@ -480,6 +484,257 @@ func _plain(bb: String) -> String:
 
 
 # ============================================================
+# เคสที่มีบทพูดครบจากทีม (เคส 2 · อ่านจาก data/*.json ผ่าน CaseScript)
+#   ทุกข้อ: เลือกคำถามเอง (ที่เหมาะสม 1 + ไม่เหมาะสม 1–3 สุ่มลำดับ) → ถ้าไม่เหมาะสมมีคำอธิบาย
+#   → ผู้สูงอายุตอบจากชุดคำตอบของระดับที่เลือก (บางคำตอบมีทางแยกให้เลือกต่อ) → ให้คะแนน
+# ============================================================
+const SC_PART_ITEM := {"reg": "3", "recall": "5", "name": "6", "repeat": "7", "cmd8": "8", "cmd9": "9", "write": "10", "draw": "11"}
+const SC_DRAW := {"easy": "good", "medium": "far", "hard": "tri"}
+
+func _sc_part(part: Dictionary) -> void:
+	match part.id:
+		"time", "place": await _sc_orient(part)
+		"calc": await _sc_calc(part)
+		_: await _sc_single(part, CaseScript.item(SC_PART_ITEM[part.id]))
+
+
+## ข้อ 1 · 2 — เลือกข้อย่อยเอง แล้วเลือกคำถามของข้อย่อยนั้น
+func _sc_orient(part: Dictionary) -> void:
+	var is_place: bool = part.id == "place"
+	var subs := CaseScript.subs_of(part.id)
+	var rec := {"items": {}}
+	log_[part.id] = rec
+	var me := G.cur_look()
+	while rec.items.size() < subs.size():
+		var left := subs.filter(func(it): return not rec.items.has(it.sub))
+		var t := await dlg.choose("ฉัน", "ข้อ %d %s — จะถามเรื่องอะไรต่อ?  (เหลือ %d ข้อย่อย)" % [part.n, part.title, left.size()],
+			left.map(func(it): return "ถามเรื่อง “%s”" % it.label), me)
+		var it: Dictionary = left[t]
+		var opt := await _sc_ask(it, true)
+		if opt.is_empty():
+			continue
+		var bad := []
+		if not opt.appropriate:
+			bad.append(_sc_bad(it, opt))
+		var res := await _sc_answer(it, bad)
+		var sub_n := int(str(it.id).get_slice(".", 1))
+		var item := {"id": it.sub, "n": sub_n, "pad": it.label, "label": it.label}
+		var given := await _score_one(part, item, res.said, is_place, int(res.truth))
+		rec.items[it.sub] = {"text": opt.text, "type": "open" if bad.is_empty() else "bad", "bad": bad,
+			"ans": {"t": res.said, "ok": int(res.truth), "why": res.why}, "score": given, "n": sub_n, "label": it.label}
+		_update_pad()
+
+
+## ข้อ 4 — ถามก่อนว่าคิดเลขในใจเป็นไหม → ผู้สูงอายุไปข้อ 4.1 (ลบเลข) หรือ 4.2 (สะกดคำถอยหลัง)
+func _sc_calc(part: Dictionary) -> void:
+	var it := CaseScript.item("4.1" if randf() < 0.5 else "4.2")
+	await _me_say("“%s”" % it.get("pre_question", "คุณตาคิดเลขในใจเป็นไหมคะ"))
+	await _wait_think()
+	await _pt_say(it.get("pre_reply", ""))
+	await _sc_single(part, it)
+
+
+## ข้ออื่น ๆ — เลือกคำถาม 1 ครั้ง → คำตอบ → ให้คะแนน 0 … เต็ม
+func _sc_single(part: Dictionary, it: Dictionary) -> void:
+	if it.has("rule"):
+		await _narr("กติกา: " + it.rule)
+	var opt := await _sc_ask(it, false)
+	var bad := []
+	if not opt.appropriate:
+		bad.append(_sc_bad(it, opt))
+	var res := await _sc_answer(it, bad)
+	var rec := {"type": "good" if bad.is_empty() else "bad", "text": opt.text, "bad": bad, "item": it.id,
+		"sc": {"truth": {"s": int(res.truth)}, "said": {"s": "ผู้สูงอายุ: %s — %s" % [res.said, res.why]}}}
+	log_[part.id] = rec
+	rec.given = {"s": await _score_pick(part, it, res.said, int(it.max), int(res.truth))}
+
+
+## ให้ผู้เล่นเลือกคำถาม (สุ่มลำดับ) แล้วพูดออกไป · ถ้าไม่เหมาะสม แสดงคำอธิบาย
+func _sc_ask(it: Dictionary, can_back: bool) -> Dictionary:
+	var opts := M.shuffled(it.question_options)
+	var list: Array = opts.map(func(o): return "“%s”" % o.text)
+	if can_back:
+		list.append("« เปลี่ยนหัวข้อ")
+	var k := await dlg.choose("ฉัน", "ข้อ %s %s — จะพูดว่าอย่างไร?" % [it.id, it.label], list, G.cur_look())
+	if k >= opts.size():
+		return {}
+	var opt: Dictionary = opts[k]
+	await _sc_line(opt.text)
+	if not opt.appropriate:
+		await _sc_explain(opt.type, opt.reason, CaseScript.best_option(it).text)
+	return opt
+
+
+## พูดบรรทัดของผู้ประเมิน — (ทำท่า) ในวงเล็บเป็นคำบรรยาย
+func _sc_line(text: String) -> void:
+	var re := RegEx.new()
+	re.compile("\\(([^)]*)\\)")
+	var acts := re.search_all(text)
+	if acts.is_empty():
+		await _me_say("“%s”" % text)
+		return
+	var pos := 0
+	for m in acts:
+		var before := text.substr(pos, m.get_start() - pos).strip_edges().trim_prefix("...").strip_edges()
+		if before != "":
+			await _me_say("“%s”" % before)
+		await _narr("(%s)" % m.get_string(1))
+		pos = m.get_end()
+	var rest := text.substr(pos).strip_edges()
+	if rest != "":
+		await _me_say("“%s”" % rest)
+
+
+func _sc_explain(type: String, reason: String, better: String) -> void:
+	S.play("click")
+	var v := UI.vbox(10)
+	var chips := UI.flow(6)
+	chips.add_child(UI.chip("ไม่เหมาะสม", UI.WARN.lightened(0.7), UI.WARN))
+	chips.add_child(UI.chip(type, UI.SURFACE_2, UI.INK_2))
+	v.add_child(chips)
+	var t := UI.rich("[b]ทำไมไม่เหมาะสม:[/b] %s" % reason, 19)
+	t.custom_minimum_size.x = 640
+	v.add_child(t)
+	if better != "":
+		v.add_child(UI.rich("[color=#2f6fb8][b]ควรพูดว่า:[/b] “%s”[/color]" % M.polite(better), 18))
+	v.add_child(UI.rich("[color=#5b7085][i]ผู้สูงอายุจะยังตอบตามปกติ — แต่คำตอบที่ได้อาจไม่สะท้อนความสามารถจริง[/i][/color]", 15))
+	await popup("⚠ คำพูดนี้ไม่เหมาะสม", v, ["เข้าใจแล้ว ▶"], 720)
+
+
+func _sc_bad(it: Dictionary, o: Dictionary, better: String = "") -> Dictionary:
+	return {"item": it.id, "label": it.label, "text": o.get("text", o.get("label", "")), "type": o.get("type", "ไม่เหมาะสม"),
+		"reason": o.get("reason", ""), "better": better if better != "" else CaseScript.best_option(it).text}
+
+
+## ผู้สูงอายุตอบ (สุ่มจากระดับที่เลือก) + ทางแยก → {said, truth, why}
+func _sc_answer(it: Dictionary, bad: Array) -> Dictionary:
+	var a := CaseScript.roll(it, M.diff)
+	var said := ""
+	var truth := int(a.get("score", 0)) if a.get("score") != null else 0
+	var why := ""
+	if a.has("pieces"):
+		var bits := []
+		for pc in a.pieces:
+			await _narr("(ชู%sให้ดู)" % CaseScript.target_t(pc.target))
+			await _wait_think()
+			await _pt_say(pc.text)
+			bits.append("%s: “%s” (%d)" % [CaseScript.target_t(pc.target), pc.text, pc.score])
+		said = " · ".join(bits)
+		why = "ดินสอ %d + นาฬิกาข้อมือ %d" % [a.pieces[0].score, a.pieces[1].score] if a.pieces.size() == 2 else ""
+	else:
+		await _wait_think()
+		said = await _sc_say_answer(a)
+	if a.has("note"):
+		await _narr("(%s)" % a.note)
+	var placeholder := false
+	if a.has("branch"):
+		var br: Dictionary = a.branch
+		var ch_list: Array = br.choices
+		var c := await dlg.choose("ฉัน", "%s?" % br.get("prompt", "จะทำอย่างไรต่อ").replace("ผู้เล่นเลือกว่า", ""), ch_list.map(func(x): return x.label), G.cur_look())
+		var ch: Dictionary = ch_list[c]
+		var good_ch: Array = ch_list.filter(func(x): return x.get("appropriate", false))
+		var rep: Dictionary = ch.get("reply", {})
+		if ch.has("lines"):
+			var lines: Array = M.shuffled(ch.lines)
+			var li := await dlg.choose("ฉัน", "จะพูดว่าอย่างไร?", lines.map(func(x): return "“%s”" % x.text), G.cur_look())
+			var ln: Dictionary = lines[li]
+			await _me_say("“%s”" % ln.text)
+			if not ln.get("appropriate", true):
+				var good_ln: Array = ch.lines.filter(func(x): return x.get("appropriate", false))
+				var better: String = good_ln[0].text if good_ln.size() else (good_ch[0].get("say", good_ch[0].label) if good_ch.size() else "")
+				await _sc_explain("ไม่เหมาะสม", ln.get("reason", ""), better)
+				bad.append(_sc_bad(it, {"text": ln.text, "type": "ทางแยก: " + ch.label, "reason": ln.get("reason", "")}, better))
+			if ln.has("reply"):
+				rep = ln.reply
+		else:
+			if ch.has("say"):
+				await _me_say("“%s”" % ch.say)
+			else:
+				await _narr("(คุณเลือก: %s)" % ch.label)
+			if ch.has("appropriate") and not ch.appropriate:
+				var better2: String = good_ch[0].get("say", good_ch[0].label) if good_ch.size() else ""
+				await _sc_explain(ch.label, ch.get("reason", ""), better2)
+				bad.append(_sc_bad(it, {"text": ch.get("say", ch.label), "type": "ทางแยก", "reason": ch.get("reason", "")}, better2))
+		if not rep.is_empty():
+			await _wait_think()
+			var r2 := await _sc_say_answer(rep)
+			said += " → " + r2
+			truth = int(rep.score) if rep.get("score") != null else 0
+			placeholder = rep.get("score_placeholder", false)
+			if rep.has("note"):
+				why = rep.note
+		if ch.get("placeholder", false):
+			placeholder = true
+	if why == "":
+		why = "คำตอบนี้ตามเคส 2 ระดับ%s ได้ %d คะแนน" % [D.diff_of(M.diff).t, truth]
+	if placeholder:
+		why += " (คะแนนชั่วคราว รอทีมยืนยัน)"
+	return {"said": said, "truth": truth, "why": why}
+
+
+## ผู้สูงอายุพูด / ทำ / เขียน ตามชนิดคำตอบ แล้วคืนข้อความสั้น ๆ สำหรับใบคะแนน
+func _sc_say_answer(a: Dictionary) -> String:
+	var text: String = a.get("text", "")
+	match a.get("kind", "speech"):
+		"behavior":
+			var t := text.replace(" / ", " → ")
+			await _narr("(%s)" % t)
+			if SC_DRAW.has(M.diff) and text.contains("ห้าเหลี่ยม"):
+				await _sc_show_drawing()
+			return t
+		"writing":
+			await _narr("(ผู้สูงอายุเขียนลงกระดาษ)")
+			var paper := UI.frame("paper", 22)
+			paper.add_child(UI.label(text, 30, UI.PAPER_INK, true))
+			await popup("✍ กระดาษที่ผู้สูงอายุเขียน", paper, ["ดูแล้ว"], 560)
+			return "เขียนว่า “%s”" % text
+	await _pt_say(text)
+	return text
+
+
+func _sc_show_drawing() -> void:
+	var v := UI.vbox(8)
+	var cc := CenterContainer.new()
+	cc.add_child(UI.pix(Tex.penta_drawing("good"), 4))
+	v.add_child(UI.label("แบบที่ให้ดู", 15, UI.MUTED, true))
+	v.add_child(cc)
+	v.add_child(UI.label("รูปที่ผู้สูงอายุวาด", 15, UI.MUTED, true))
+	var cc2 := CenterContainer.new()
+	cc2.add_child(UI.pix(Tex.penta_drawing(SC_DRAW[M.diff]), 6))
+	v.add_child(cc2)
+	await popup("✏ รูปที่ผู้สูงอายุวาด", v, ["ดูแล้ว"], 560)
+
+
+## ใบคะแนนแบบเลือกคะแนนรวมของข้อ (0 … เต็ม)
+func _score_pick(part: Dictionary, it: Dictionary, said: String, mx: int, truth: int) -> int:
+	var opts := []
+	for v in range(mx, -1, -1):
+		opts.append("%s %d คะแนน" % ["✔" if v == mx else ("◐" if v > 0 else "✘"), v])
+	score_truth = {"pick": mx - truth}
+	var r := await dlg.choose("📋 ใบคะแนน", "ข้อ %s %s (เต็ม %d) — ผู้สูงอายุ: %s\nให้กี่คะแนน?" % [it.id, it.label, mx, said], opts, {})
+	S.play("ok")
+	return mx - r
+
+
+func _sc_feedback(out: Array) -> void:
+	var n_bad := 0
+	for p in M.parts():
+		var rec: Dictionary = log_.get(p.id, {})
+		var bads := []
+		if rec.has("items"):
+			for k in rec.items:
+				bads.append_array(rec.items[k].get("bad", []))
+		else:
+			bads.append_array(rec.get("bad", []))
+		for b in bads:
+			n_bad += 1
+			out.append(M.fb("tip", "ข้อ %s %s — %s" % [b.item, b.label, b.type], "คุณพูดว่า “%s”\n%s" % [M.polite(b.text), b.reason],
+				("ควรพูดว่า “%s”" % M.polite(b.better)) if b.better != "" else ""))
+	if n_bad == 0:
+		out.push_front(M.fb("good", "ใช้คำพูดที่เหมาะสมครบทุกข้อ", "ไม่ได้ใบ้ ชี้นำ หรือให้ตัวเลือก คะแนนที่ได้จึงสะท้อนความสามารถจริงของผู้สูงอายุ"))
+
+
+# ============================================================
 # คะแนน
 # ============================================================
 func _part_scores(id: String) -> Array:   # [ที่ให้, ที่ควรได้, จำนวนแถว, แถวที่ตรง]
@@ -556,6 +811,9 @@ func _interpret() -> Dictionary:
 # ============================================================
 func _feedback() -> Array:
 	var out := []
+	if M.scripted():
+		_sc_feedback(out)
+		return out
 	for p in M.parts():
 		var rec: Dictionary = log_.get(p.id, {})
 		if rec.is_empty():
