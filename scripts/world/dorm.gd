@@ -3,7 +3,7 @@ extends Diorama
 ##            กลางคืน: สั่งอาหารมากินที่ห้อง / กลับมานอน
 
 var mode := "morning"        # morning · night
-var sub := ""                # คืนนี้: grab · market · grill
+var sub := ""                # คืนนี้: grab · market · grill · movie · park
 var hudc: Hud
 var clock_quad: MeshInstance3D
 var food_bag: Sprite3D
@@ -16,6 +16,7 @@ var snooze := 0
 func setup(args: Dictionary) -> void:
 	mode = args.get("mode", "morning")
 	sub = args.get("sub", "")
+	got_food = args.get("got_food", false)
 
 
 func build() -> void:
@@ -92,14 +93,13 @@ func build() -> void:
 		omni(Vector3(0, 2.5, 0.6), Color("ffe2b8"), 0.9, 7.0)
 		omni(Vector3(-1.75, 1.6, -2.0), Color("7a8ad8"), 0.5, 2.5)
 	else:
-		omni(Vector3(-1.75, 1.6, -1.9), Color("d8ecff"), 0.45, 3.2)
-		omni(Vector3(0, 2.6, 0.8), Color("fff1dc"), 0.2, 6.0)
+		omni(Vector3(-1.75, 1.6, -1.9), Color("d8ecff"), 0.3, 3.0)
 		light_shaft(Vector3(-1.95, 0.85, -1.45), Vector2(0.62, 2.5), Vector3(-50, 0, 0))
 		light_shaft(Vector3(-1.35, 0.85, -1.45), Vector2(0.62, 2.5), Vector3(-50, 0, 0))
 		var patch := decal(Tex.shaft(), Vector3(-1.65, 0.015, -0.35), 22)
 		patch.material_override.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		patch.material_override.albedo_color = Color(1, 0.95, 0.8, 0.35)
-		dust(Vector3(-1.7, 1.0, -1.3), Vector3(0.7, 0.8, 0.6), 26)
+		patch.material_override.albedo_color = Color(1, 0.95, 0.8, 0.14)
+		dust(Vector3(-1.7, 1.0, -1.3), Vector3(0.7, 0.8, 0.6), 10, Color(1, 0.97, 0.85, 0.4))
 
 	# ---------- ของที่กดได้ ----------
 	add_item("calendar", "ปฏิทิน", AABB(Vector3(-0.72, 1.2, -2.5), Vector3(0.8, 0.9, 0.3)), Vector3(-0.35, 0, -1.25))
@@ -150,12 +150,12 @@ func _refresh() -> void:
 	else:
 		var objs := []
 		if sub == "grab":
-			objs = [["สั่งอาหาร รอไรเดอร์มาส่งที่ประตู", got_food], ["นั่งกินที่โต๊ะญี่ปุ่น", ate], ["เข้านอน (เตียง)", false]]
+			objs = [["สั่งอาหาร ออกไปรับหน้าห้อง", got_food], ["นั่งกินที่โต๊ะญี่ปุ่น", ate], ["เลือกทำอะไรต่อ / เข้านอน (เตียง)", false]]
 			set_quest("door", not got_food)
 			set_quest("table", got_food and not ate)
 			set_quest("bed", ate)
 		else:
-			objs = [["พักผ่อนตามสบาย", true], ["เข้านอน (เตียง)", false]]
+			objs = [["พักผ่อนตามสบาย (ดูหนัง เล่นเกม ทวนเคส)", not night_done.is_empty()], ["เข้านอน (เตียง)", false]]
 			set_quest("bed", true)
 			enable_item("table", false)
 		hudc.set_quest("🌙 ค่ำนี้ที่หอ", "", objs)
@@ -291,56 +291,16 @@ func _show_calendar() -> void:
 func _shower() -> void:
 	lock()
 	player.walk_to(items.bath.stand)
-	await get_tree().create_timer(0.1).timeout
-	var steam := _steam_overlay()
-	await G.main.blink(func():
-		steam.visible = true
-		player.visible = false
-		S.play("shower")
-		G.add_time(20), 0.2)
-	await get_tree().create_timer(1.8).timeout
-	steam.queue_free()
+	await get_tree().create_timer(0.5).timeout
+	player.visible = false
+	await Fx.shower(self, G.cur_look())
+	G.add_time(20)
 	player.visible = true
 	G.add_mood(5)
 	unlock()
 	await dlg.say("ฉัน", "สดชื่นนน ✨ ทีนี้มาเลือกชุดกัน — วันนี้ต้องไป[b]%s[/b]" % G.place_info().name, G.cur_look(), "happy")
 	dlg.close()
 	await _wardrobe()
-
-
-func _steam_overlay() -> Control:
-	var c := ColorRect.new()
-	c.color = Color(0.85, 0.93, 1.0, 0.92)
-	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	c.mouse_filter = Control.MOUSE_FILTER_STOP
-	c.visible = false
-	add_child(c)
-	var l := UI.title("🚿 ซ่า~~ อาบน้ำ ~~", 44, Color.WHITE, UI.BRAND)
-	l.set_anchors_preset(Control.PRESET_CENTER)
-	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	l.grow_vertical = Control.GROW_DIRECTION_BOTH
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	c.add_child(l)
-	for i in 18:
-		var b := TextureRect.new()
-		b.texture = Px.cached("bubble", func():
-			var img := Px.blank(12, 12)
-			for y in 12:
-				for x in 12:
-					var d := Vector2(x + 0.5 - 6, y + 0.5 - 6).length()
-					if d < 5.6 and d > 4.2:
-						img.set_pixel(x, y, Color(1, 1, 1, 0.95))
-			Px.p(img, 4, 3, Color.WHITE); Px.p(img, 3, 4, Color.WHITE)
-			return img)
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		var s := randf_range(24, 60)
-		b.size = Vector2(s, s)
-		b.position = Vector2(randf_range(0, 1280), randf_range(400, 760))
-		c.add_child(b)
-		var tw := b.create_tween().set_loops()
-		tw.tween_property(b, "position:y", -80.0, randf_range(1.5, 3.0)).from(randf_range(500, 800))
-	return c
 
 
 func _wardrobe() -> void:
@@ -468,6 +428,13 @@ func _intro_night() -> void:
 	await tw.finished
 	unlock()
 	var me := G.cur_look()
+	if sub == "grab" and got_food:
+		# กลับมาจากรับอาหารหน้าห้อง
+		food_bag = prop(Tex.food_bag(), Vector3(0.0, 0.36, 0.55), 0.03)
+		await dlg.say("ฉัน", "ได้ข้าวแล้ว~ ไปนั่งกินที่โต๊ะญี่ปุ่นกัน 🍚", me, "happy")
+		dlg.close()
+		_refresh()
+		return
 	match sub:
 		"grab":
 			await dlg.say("ฉัน", "ถึงห้องแล้ว~ สั่งข้าวมากินที่ห้องดีกว่า 📱 ... สั่งแล้ว! รอไรเดอร์แป๊บนึง", me, "happy")
@@ -475,18 +442,138 @@ func _intro_night() -> void:
 			enable_item("door", false)
 			await get_tree().create_timer(2.5).timeout
 			S.play("bell")
-			G.say("🔔 ติ๊งต่อง~ ไรเดอร์มาส่งอาหารแล้ว!")
+			G.say("📱 ไรเดอร์: “ถึงหน้าห้องแล้วครับ” — ออกไปรับที่หน้าห้องเลย")
 			enable_item("door", true)
-			set_item_label("door", "ประตู (รับอาหาร)")
+			set_item_label("door", "ออกไปรับอาหารหน้าห้อง")
 			_refresh()
+			return
 		"market":
-			await dlg.say("ฉัน", "กลับถึงห้องแล้ว อิ่มมาก~ เดินตลาดเพลินเลย ได้เวลาพักแล้ว", me, "happy")
-			dlg.close()
+			await dlg.say("ฉัน", "กลับถึงห้องแล้ว อิ่มมาก~ เดินตลาดเพลินเลย", me, "happy")
 		"grill":
-			await dlg.say("ฉัน", "หมูกะทะอร่อยมาก อิ่มแปล้ 😋 อาบน้ำแล้วเข้านอนดีกว่า", me, "happy")
+			await dlg.say("ฉัน", "หมูกะทะอร่อยมาก อิ่มแปล้ 😋 อาบน้ำเสร็จแล้ว สบายตัว~", me, "happy")
+		"movie":
+			await dlg.say("ฉัน", "กลับถึงห้องแล้ว หนังสนุกมาก ยังคิดถึงฉากเมื่อกี้อยู่เลย 🎬", me, "happy")
+		"park":
+			await dlg.say("ฉัน", "เดินเล่นที่สวนมา สดชื่นขึ้นเยอะเลย 🌳", me, "happy")
+	dlg.close()
+	await _night_menu()
+
+
+## หลังกินข้าว / กลับจากข้างนอก: เลือกว่าจะทำอะไรต่อ (เลือกได้หลายอย่างจนกว่าจะนอน)
+var night_done := {}
+
+func _night_menu() -> void:
+	var me := G.cur_look()
+	while is_inside_tree():
+		if G.time_min >= 23 * 60 + 30:
+			await dlg.say("ฉัน", "ดึกมากแล้ว (%s) พรุ่งนี้ต้องตื่นเช้า นอนดีกว่า 😪" % G.clock(), me, "closed")
 			dlg.close()
-		_:
-			dlg.close()
+			await _sleep()
+			return
+		var opts := [
+			"📱 ดูหนังในมือถือ" + ("  ✔" if night_done.has("movie") else ""),
+			"🎮 เล่นเกม" + ("  ✔" if night_done.has("game") else ""),
+			"📚 ทวนเคส" + ("  ✔" if night_done.has("review") else ""),
+			"😴 นอนเลย",
+		]
+		var c := await dlg.choose("ฉัน", "ตอนนี้ %s น. ... จะทำอะไรต่อดี?" % G.clock(), opts, me)
+		dlg.close()
+		match c:
+			0: await _phone_movie()
+			1: await _phone_game()
+			2: await _review()
+			3:
+				await _sleep()
+				return
+		_refresh()
+
+
+func _sit_bed() -> void:
+	lock()
+	player.walk_to(Vector3(-2.6, 0, -0.6))
+	await get_tree().create_timer(0.7).timeout
+	player.face("down")
+	unlock()
+
+func _phone_movie() -> void:
+	var me := G.cur_look()
+	await _sit_bed()
+	var g := await dlg.choose("ฉัน", "นอนเล่นบนเตียง เปิดแอปดูหนัง ... ดูเรื่องอะไรดี?", ["หนังตลก 😂", "หนังผี 👻", "หนังรัก 💕"], me)
+	dlg.close()
+	var genre: String = ["comedy", "horror", "romance"][g]
+	var glow := omni(player.global_position + Vector3(0, 1.1, 0.4), Color("9fd0ff"), 0.6, 1.6)
+	await Fx.phone_movie(self, genre, 4.0)
+	glow.queue_free()
+	G.add_time(60)
+	var first := not night_done.has("movie")
+	night_done["movie"] = true
+	G.add_mood(6 if first else 2)
+	var line: String = {"comedy": "ตลกมาก ขำจนท้องแข็ง 🤣", "horror": "น่ากลัวอ่ะ... คืนนี้เปิดไฟนอนดีกว่า 😨", "romance": "ฟินมาก ใจละลาย 🥹"}[genre]
+	await dlg.say("ฉัน", "%s [color=#e0577a]พลังใจ +%d[/color]" % [line, 6 if first else 2], me, "happy")
+	dlg.close()
+
+func _phone_game() -> void:
+	var me := G.cur_look()
+	await _sit_bed()
+	var score := await Fx.phone_game(self)
+	G.add_time(40)
+	night_done["game"] = true
+	var gain := 2 + score
+	G.add_mood(gain)
+	G.flags["phone_game"] = maxi(int(G.flags.get("phone_game", 0)), score)
+	await dlg.say("ฉัน", ("ได้ %d ดาว! มือขึ้นมาก 😎" if score >= 5 else "ได้ %d ดาว ... เกือบแล้ว อีกตาเดียว! 😆") % score + " [color=#e0577a]พลังใจ +%d[/color]" % gain, me, "happy")
+	dlg.close()
+
+func _review() -> void:
+	var me := G.cur_look()
+	lock()
+	player.walk_to(items.desk.stand)
+	await get_tree().create_timer(0.7).timeout
+	player.face("up")
+	unlock()
+	var v := UI.vbox(10)
+	var mm: Dictionary = G.flags.get("mmse", {})
+	if not mm.is_empty():
+		v.add_child(UI.rich("[b]เคสวันนี้: %s[/b]\nคะแนนที่บันทึก %d · คะแนนที่ควรได้ %d · %s" % [mm.case, mm.given, mm.truth, "⭐".repeat(int(mm.stars))], 19))
+	else:
+		v.add_child(UI.rich("วันนี้ยังไม่ได้ประเมินเคส — ทวนเนื้อหา MMSE ไว้ก่อนดีกว่า", 19))
+	var tips := [
+		"ข้อ 1–2 ใช้[b]คำถามปลายเปิด[/b] เช่น “วันนี้วันที่เท่าไหร่” ห้ามใบ้คำตอบในคำถาม",
+		"ข้อ 2.1 ต้องได้ทั้ง “ตอนนี้อยู่ที่ไหน” [b]และ[/b] “ที่นี่ชื่ออะไร” จึงได้ 1 คะแนน",
+		"ข้อ 3 บอกของ 3 อย่าง (ดอกไม้ แม่น้ำ รถไฟ) [b]ครั้งเดียว[/b] แล้วให้ผู้ป่วยทวน",
+		"ข้อ 4 ลบ 7 ต่อเนื่อง 5 ครั้ง — ห้ามบอกตัวเลขก่อนหน้าให้ผู้ป่วย",
+		"ข้อ 11 รูปห้าเหลี่ยม 2 รูปต้อง[b]ซ้อนกันเป็นรูปสี่เหลี่ยม[/b]ตรงกลาง",
+	]
+	tips.shuffle()
+	v.add_child(UI.head("📝 จดสรุป", 19, UI.BRAND))
+	for t in tips.slice(0, 2):
+		v.add_child(UI.rich("• " + t, 18))
+	# แฟลชการ์ด: จุดตัด
+	var c: Dictionary = D.MMSE_CUT.pick_random()
+	v.add_child(UI.head("❓ ทบทวน: จุดตัด MMSE ของ%s คือเท่าไร?" % c.t, 19, UI.INK))
+	var cuts := D.MMSE_CUT.map(func(x): return "≤ %d" % x.cut)
+	var r := await popup("📚 ทวนเคสก่อนนอน", v, cuts, 820)
+	G.add_time(45)
+	night_done["review"] = true
+	var ok: bool = int(D.MMSE_CUT[r].cut) == int(c.cut)
+	var extra := ""
+	if ok and not G.flag("review_coin"):
+		G.set_flag("review_coin")
+		Prof.add_coins(5)
+		extra = " [color=#a8740c]🪙 +5[/color]"
+	G.add_mood(2)
+	if ok:
+		await dlg.say("ฉัน", "ถูกต้อง! %s ใช้จุดตัด ≤ %d คะแนน ✍ จำได้แม่นแล้ว%s" % [c.short, c.cut, extra], me, "happy")
+	else:
+		await dlg.say("ฉัน", "อ๊ะ ผิด... %s ต้องใช้ ≤ %d คะแนน จดไว้ก่อน พรุ่งนี้ต้องจำได้ 📝" % [c.short, c.cut], me, "oh")
+	dlg.close()
+
+func _sleep() -> void:
+	lock()
+	player.walk_to(Vector3(-2.6, 0, -0.6))
+	await get_tree().create_timer(0.6).timeout
+	G.add_mood(5)
+	G.goto("dayend")
 
 
 func _night_item(id: String) -> void:
@@ -495,20 +582,8 @@ func _night_item(id: String) -> void:
 		"door":
 			if sub == "grab" and not got_food:
 				lock()
-				rider = npc(Chars.rider(), Vector3(3.6, 0, 1.6), "side", true)
-				player.face("side", false)
-				await get_tree().create_timer(0.2).timeout
-				unlock()
-				await dlg.say("ไรเดอร์", "สวัสดีครับ ข้าวผัดกะเพราไข่ดาว 1 กล่อง ชาไทย 1 แก้วครับ ขอให้อร่อยนะครับ 🛵", Chars.rider(), "happy")
-				await dlg.say("ฉัน", "ขอบคุณมากค่า~ 🙏", me, "happy")
-				dlg.close()
-				got_food = true
-				rider.queue_free()
-				food_bag = prop(Tex.food_bag(), Vector3(0.0, 0.36, 0.55), 0.03)
-				food_bag.visible = false
-				G.say("ได้รับอาหารแล้ว — ไปนั่งกินที่โต๊ะญี่ปุ่นกัน")
-				set_item_label("door", "ประตู")
-				_refresh()
+				S.play("door")
+				G.goto("hall", {})
 			else:
 				await dlg.say("ฉัน", "ดึกแล้ว ไม่ออกไปไหนแล้วล่ะ ล็อกประตูเรียบร้อย 🔒", me)
 				dlg.close()
@@ -518,8 +593,8 @@ func _night_item(id: String) -> void:
 				player.walk_to(Vector3(0.0, 0, 1.15))
 				await get_tree().create_timer(0.6).timeout
 				player.face("up")
-				food_bag.visible = true
 				food_bag.texture = Tex.bowl()
+				await Fx.eat(self, me, "kaprao", 3, "😋 กะเพราไข่ดาว + ชาไทย")
 				unlock()
 				hearts(Vector3(0, 1.0, 0.8), 5)
 				ate = true
@@ -528,6 +603,7 @@ func _night_item(id: String) -> void:
 				await dlg.say("ฉัน", "กะเพราร้อน ๆ กับชาไทยเย็น ๆ ... ฟินนน 😋 [color=#e0577a]พลังใจ +12[/color]", me, "happy")
 				dlg.close()
 				_refresh()
+				await _night_menu()
 			else:
 				await dlg.say("ฉัน", "โต๊ะญี่ปุ่นตัวโปรด นั่งกินข้าว ทำการบ้านก็ได้", me)
 				dlg.close()
@@ -536,12 +612,7 @@ func _night_item(id: String) -> void:
 				await dlg.say("ฉัน", "ยังไม่ได้กินข้าวเลย หิวจะแย่แล้ว 🍚", me, "oh")
 				dlg.close()
 				return
-			var c := await dlg.choose("ฉัน", "วันนี้เหนื่อยมาทั้งวัน ... เข้านอนเลยไหม?", ["นอนเลย 😴", "ยังก่อน"], me, "closed")
-			dlg.close()
-			if c == 0:
-				lock()
-				G.add_mood(5)
-				G.goto("dayend")
+			await _night_menu()
 		"pillow":
 			hearts(Vector3(-3.1, 1.0, -1.6), 6)
 			await dlg.say("ฉัน", "หมอนโดเรม่อนรออยู่ ... ฝันดีนะ 💙", me, "happy")

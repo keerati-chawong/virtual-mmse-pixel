@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // เอฟเฟกต์ภาพแบบ diorama: เบลอขอบบน-ล่าง (tilt-shift) + ขอบมืดนุ่ม ๆ + โทนอุ่น
 
-uniform float blur_amount : hint_range(0.0, 3.0) = 1.2;
+uniform float blur_amount : hint_range(0.0, 3.0) = 0.8;
 uniform float focus_center : hint_range(0.0, 1.0) = 0.55;
 uniform float focus_width : hint_range(0.0, 1.0) = 0.28;
 uniform float vignette : hint_range(0.0, 1.0) = 0.12;

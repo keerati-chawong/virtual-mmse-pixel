@@ -40,6 +40,14 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 			await shot(dir, scene + "_" + place + "_" + side[0])
 		pl.global_position = p0
 		main.current._place_cam(1.0)
+	if scene == "cinema":   # โหวตหนังผี → นั่ง → ถ่ายตอนหนังฉาย
+		var cn = main.current
+		cn.dlg._picked.emit(int(place) if place.is_valid_int() else 1)
+		await _close_all()
+		cn.on_item("seat")
+		await get_tree().create_timer(3.2).timeout
+		print("SCREEN ", cn.screen.visible, " ", cn.screen.material_override.albedo_color, " ", cn.screen.material_override.albedo_texture.get_size(), " playing=", cn.playing, " f=", cn._f)
+		await shot(dir, scene + "_" + place + "_play")
 	if scene == "outside":
 		main.current._skip_work()
 		await get_tree().create_timer(4.0).timeout

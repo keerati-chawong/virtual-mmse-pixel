@@ -66,14 +66,14 @@ func _ready() -> void:
 	env.ambient_light_color = Color("f3e6d6")
 	env.ambient_light_energy = 0.46
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.04
+	env.tonemap_exposure = 0.98
 	env.glow_enabled = true
-	env.glow_intensity = 0.25
+	env.glow_intensity = 0.08
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.3
+	env.glow_hdr_threshold = 1.6
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.08
-	env.adjustment_contrast = 1.04
+	env.adjustment_contrast = 1.1
 	we.environment = env
 	world.add_child(we)
 
@@ -245,7 +245,7 @@ func omni(pos: Vector3, c: Color, energy: float, rng: float, shadow: bool = fals
 	return l
 
 ## ลำแสงปลอม (god ray) — แผ่นโปร่งแสงแบบ additive
-func light_shaft(pos: Vector3, sz: Vector2, rot: Vector3, c: Color = Color(1, 0.95, 0.8, 0.12)) -> MeshInstance3D:
+func light_shaft(pos: Vector3, sz: Vector2, rot: Vector3, c: Color = Color(1, 0.95, 0.8, 0.05)) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = sz

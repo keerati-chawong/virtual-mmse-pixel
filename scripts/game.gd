@@ -29,6 +29,7 @@ var mood := 60                      # พลังใจ 0–100
 var flags := {}
 var place := ""
 var evening := ""
+var force_event := ""                # ใช้ตอนทดสอบ: grill · movie · park · none (เพื่อนไม่มา)
 var grill_best := 0
 var diary := []                       # สรุปของแต่ละวัน
 

@@ -16,6 +16,7 @@ const ACH_IMG_DIR := "res://assets/achievements/"
 const PRICES := {
 	"outfit:scrub_sky": 60, "outfit:scrub_mint": 60, "outfit:scrub_pink": 60, "outfit:scrub_lilac": 80,
 	"outfit:scrub_gold": -1, "outfit:comm_vest": 100, "outfit:dress": 40,
+	"outfit:hoodie": 50, "outfit:overall": 60, "outfit:sport": 40,
 	"hat:scrub": 40, "hat:band": 30, "hat:sun": -1, "hat:helmet": -1,
 	"shoes:black": 30, "shoes:sneaker": 40, "shoes:pink": 50,
 	"acc:stetho": 60, "acc:glasses": 40,

@@ -43,16 +43,19 @@ const HAIR_STYLES := [
 ## ชุดที่เลือกได้ในตู้เสื้อผ้า (ชุดนอนใส่ตอนตื่นนอนเท่านั้น)
 ## fits = สถานที่ที่ใส่ชุดนี้ไปได้ (ชุดสครับ/เสื้อกั๊กเยี่ยมบ้าน มาจากร้านเสื้อผ้าในเดโมเวอร์ชันเก่า)
 const OUTFITS := [
-	{"id": "nurse", "name": "ชุดพยาบาล", "desc": "ขาวขลิบน้ำเงิน มข.", "fits": ["hospital", "community"]},
-	{"id": "scrub_sky", "name": "สครับสีฟ้า", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
-	{"id": "scrub_mint", "name": "สครับมิ้นต์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
-	{"id": "scrub_pink", "name": "สครับชมพู", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
-	{"id": "scrub_lilac", "name": "สครับลาเวนเดอร์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
-	{"id": "scrub_gold", "name": "สครับสีทอง", "desc": "ขึ้นวอร์ด (ชุดพิเศษ)", "fits": ["hospital"]},
-	{"id": "comm_vest", "name": "เสื้อกั๊กเยี่ยมบ้าน", "desc": "ลงชุมชน", "fits": ["community"]},
-	{"id": "student", "name": "ชุดนักศึกษา", "desc": "เรียนที่คณะ", "fits": ["faculty"]},
-	{"id": "casual", "name": "ชุดเล่น", "desc": "วันว่าง เที่ยวเล่น", "fits": []},
-	{"id": "dress", "name": "เดรสชมพู", "desc": "เดินเล่น ไปตลาด", "fits": []},
+	{"id": "nurse", "cat": "work", "name": "ชุดพยาบาล", "desc": "ขาวขลิบน้ำเงิน มข.", "fits": ["hospital", "community"]},
+	{"id": "scrub_sky", "cat": "work", "name": "สครับสีฟ้า", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_mint", "cat": "work", "name": "สครับมิ้นต์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_pink", "cat": "work", "name": "สครับชมพู", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_lilac", "cat": "work", "name": "สครับลาเวนเดอร์", "desc": "ขึ้นวอร์ด", "fits": ["hospital"]},
+	{"id": "scrub_gold", "cat": "work", "name": "สครับสีทอง", "desc": "ขึ้นวอร์ด (ชุดพิเศษ)", "fits": ["hospital"]},
+	{"id": "comm_vest", "cat": "work", "name": "เสื้อกั๊กเยี่ยมบ้าน", "desc": "ลงชุมชน", "fits": ["community"]},
+	{"id": "student", "cat": "work", "name": "ชุดนักศึกษา", "desc": "เรียนที่คณะ", "fits": ["faculty"]},
+	{"id": "casual", "cat": "fashion", "name": "ชุดเล่น", "desc": "วันว่าง เที่ยวเล่น", "fits": []},
+	{"id": "dress", "cat": "fashion", "name": "เดรสชมพู", "desc": "เดินเล่น ไปตลาด", "fits": []},
+	{"id": "hoodie", "cat": "fashion", "name": "ฮู้ดดี้ลาเวนเดอร์", "desc": "ดูหนัง ห้องแอร์เย็น", "fits": []},
+	{"id": "overall", "cat": "fashion", "name": "เอี๊ยมยีนส์", "desc": "เดินเล่น ชิค ๆ", "fits": []},
+	{"id": "sport", "cat": "fashion", "name": "ชุดออกกำลังกาย", "desc": "วิ่งรอบบึง", "fits": []},
 ]
 const SCRUBS := {
 	"scrub_sky": [Color("8cc8ee"), Color("6aa9d6")],
@@ -63,16 +66,16 @@ const SCRUBS := {
 }
 ## ของแต่งตัวเพิ่ม (จากเดโมเก่า) — "auto" = ตามชุด
 const HATS := [
-	{"id": "auto", "name": "ตามชุด"}, {"id": "none", "name": "ไม่สวม"}, {"id": "cap", "name": "หมวกพยาบาล"},
-	{"id": "scrub", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "name": "ที่คาดผมโบว์"}, {"id": "sun", "name": "หมวกปีกกว้าง"},
-	{"id": "helmet", "name": "หมวกกันน็อก (กันอาจารย์เขก)"},
+	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "none", "cat": "both", "name": "ไม่สวม"}, {"id": "cap", "cat": "work", "name": "หมวกพยาบาล"},
+	{"id": "scrub", "cat": "work", "name": "หมวกคลุมผมลายจุด"}, {"id": "band", "cat": "fashion", "name": "ที่คาดผมโบว์"}, {"id": "sun", "cat": "fashion", "name": "หมวกปีกกว้าง"},
+	{"id": "helmet", "cat": "fashion", "name": "หมวกกันน็อก (กันอาจารย์เขก)"},
 ]
 const SHOES := [
-	{"id": "auto", "name": "ตามชุด"}, {"id": "white", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "name": "หนังดำ"},
-	{"id": "sneaker", "name": "ผ้าใบสีฟ้า"}, {"id": "pink", "name": "หัวโตสีชมพู"},
+	{"id": "auto", "cat": "both", "name": "ตามชุด"}, {"id": "white", "cat": "work", "name": "รองเท้าพยาบาลขาว"}, {"id": "black", "cat": "fashion", "name": "หนังดำ"},
+	{"id": "sneaker", "cat": "fashion", "name": "ผ้าใบสีฟ้า"}, {"id": "pink", "cat": "fashion", "name": "หัวโตสีชมพู"},
 ]
 const ACCS := [
-	{"id": "none", "name": "ไม่มี"}, {"id": "stetho", "name": "หูฟังแพทย์"}, {"id": "glasses", "name": "แว่นกรอบดำ"},
+	{"id": "none", "cat": "both", "name": "ไม่มี"}, {"id": "stetho", "cat": "work", "name": "หูฟังแพทย์"}, {"id": "glasses", "cat": "fashion", "name": "แว่นกรอบดำ"},
 ]
 
 static func outfit_info(id: String) -> Dictionary:
@@ -208,6 +211,18 @@ static func _outfit_colors(outfit: String, bottom: String) -> Dictionary:
 			return {"top": WHITE, "top_sh": WHITE_SH, "trim": Color("2e9a62"), "sleeve": "short", "vest": Color("2e9a62"),
 				"bottom": bottom, "low": Color("2c3a55"), "low_sh": Color("1f2a40"), "legs": "skin",
 				"shoe": Color("f4f7fb"), "shoe_sh": Color("bfcad8"), "collar": WHITE_SH}
+		"hoodie":
+			return {"top": Color("c3aef0"), "top_sh": Color("9f88d6"), "trim": Color("e6dcfb"), "sleeve": "long", "pocket": true,
+				"bottom": "pants", "low": Color("5b7fbf"), "low_sh": Color("43649e"), "legs": "skin",
+				"shoe": Color("f6f7fa"), "shoe_sh": Color("c3cfdb")}
+		"overall":
+			return {"top": Color("fbfbf7"), "top_sh": Color("dfe4ea"), "trim": Color("fbfbf7"), "sleeve": "short", "vest": Color("5b7fbf"),
+				"bottom": "shorts" if bottom == "skirt" else "pants", "low": Color("5b7fbf"), "low_sh": Color("43649e"), "legs": "skin",
+				"shoe": Color("e0574f"), "shoe_sh": Color("f6f7fa")}
+		"sport":
+			return {"top": Color("4fc3a1"), "top_sh": Color("35a083"), "trim": Color("fbfbf7"), "sleeve": "short", "print": true,
+				"bottom": "shorts", "low": Color("2c3247"), "low_sh": Color("1b1f2e"), "legs": "skin",
+				"shoe": Color("6fb3ea"), "shoe_sh": Color("f6f7fa")}
 		"dress":
 			return {"top": Color("f3a6c0"), "top_sh": Color("d9849f"), "trim": Color("fff0f5"), "sleeve": "short",
 				"bottom": "skirt", "low": Color("f3a6c0"), "low_sh": Color("d9849f"), "legs": "skin",
