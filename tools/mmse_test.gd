@@ -1,6 +1,7 @@
 extends Node
 ## เล่นช่วงทำงาน (ประเมิน MMSE) อัตโนมัติ + ถ่ายภาพ (ใช้ตรวจงาน)
-## godot --path . -- --mmse <dir> [--place hospital|community] [--diff easy|medium|hard] [--mode full|orient] [--miss N] [--male]
+## godot --path . -- --mmse <dir> [--place hospital|community] [--diff easy|medium|hard] [--mode full|orient] [--miss N] [--male] [--case p2]
+##   --case k = บังคับเคส (เช่น p2 = เคส 2 นายประเสริฐ ที่เลือกคำถามเองทุกข้อ)
 ##   --miss N = จงใจให้คะแนนข้อ 1–2 ผิด N ครั้ง (ทดสอบ Achievement “อาจารย์จะเขกหัว”)
 
 var main: Node
@@ -25,6 +26,8 @@ func run(m: Node, d: String) -> void:
 		mode = args[args.find("--mode") + 1]
 	if args.has("--miss"):
 		miss = int(args[args.find("--miss") + 1])
+	if args.has("--case"):
+		M.force_case = args[args.find("--case") + 1]
 	DirAccess.make_dir_recursive_absolute(dir)
 	S.enabled = false
 	G.reset_all()
@@ -80,7 +83,7 @@ func play_assess() -> void:
 		var d := dlg()
 		if a.pop_depth > 0:
 			await wait(0.35)
-			if a.score_state is Dictionary and not a.score_truth.is_empty() and not a.score_truth.has("one") and a.score_state.size() < a.score_truth.size():
+			if a.score_state is Dictionary and not a.score_truth.is_empty() and not a.score_truth.has("one") and not a.score_truth.has("pick") and a.score_state.size() < a.score_truth.size():
 				await once("score_rows")
 				for k in a.score_truth:
 					a.score_state[k] = int(a.score_truth[k])
@@ -105,6 +108,9 @@ func play_assess() -> void:
 				if miss > 0:
 					miss -= 1
 					pick = 1 - pick
+				if a.score_truth.has("pick"):
+					await once("score_pick")
+					pick = int(a.score_truth.pick)
 				d._picked.emit(pick)
 			else:
 				if d.text.text.contains("จะถามเรื่องอะไรต่อ"):

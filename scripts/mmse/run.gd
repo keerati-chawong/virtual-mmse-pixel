@@ -17,8 +17,12 @@ func start(place_id: String, d: String, case_k: String, m: String = "full") -> v
 	run = {"log": {}, "reg_words": []}
 
 ## สุ่มเคส 1 ใน 3 ของระดับความยาก (ไม่ซ้ำกับเคสเดิมถ้าเป็นไปได้)
-func draw_case(d: String, avoid: String = "") -> String:
-	var list: Array = D.cases_of(d)
+var force_case := ""         # tools/ ใช้บังคับเคส (เช่น --case p2)
+
+func draw_case(d: String, avoid: String = "", place_setting: String = "") -> String:
+	if force_case != "":
+		return force_case
+	var list: Array = D.cases_of(d, place_setting)
 	var pool := list.filter(func(s): return s.k != avoid)
 	if pool.is_empty():
 		pool = list
@@ -48,7 +52,14 @@ func confused_moment() -> bool:
 	return randf() < float(scn().confuse)
 
 func slow() -> float:
-	return float(scn().slow)
+	var sc := scn()
+	if sc.has("slow_by"):
+		return float(sc.slow_by.get(diff, 1.0))
+	return float(sc.slow)
+
+## เคสที่มีบทพูดครบจากไฟล์ JSON (เช่น เคส 2) — ใช้ลำดับการถามแบบเลือกคำถามเอง
+func scripted() -> bool:
+	return scn().has("script")
 
 func pick(a: Array):
 	return a[randi() % a.size()]
@@ -66,6 +77,8 @@ func polite(s: String) -> String:
 	if G.look.get("sex", "f") != "m":
 		return s
 	s = s.replace("ดิฉัน", "ผม").replace("ค่ะ", "ครับ").replace("นะคะ", "นะครับ")
+	if scripted():   # บทพูดของเคสจากทีมใช้ “หนู” แทนตัวผู้ประเมิน
+		s = s.replace("หนู", "ผม")
 	var re := RegEx.new()
 	re.compile("คะ(?!แนน)")
 	return re.sub(s, "ครับ", true)
