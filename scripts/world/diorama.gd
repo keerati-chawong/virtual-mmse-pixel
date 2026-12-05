@@ -33,6 +33,8 @@ var busy := 0              # > 0 = ห้ามผู้เล่นขยับ
 var _pending := ""         # ของที่กำลังเดินไปหา
 var signs := []            # ป้ายข้อความไทยที่ลอยตามจุดในโลก 3D
 var post: ShaderMaterial
+var _life := []          # สิ่งที่ขยับเองให้ฉากมีชีวิต (ต้นไม้ไหว รถวิ่ง นก ไก่ คนเดินเล่น)
+var _life_t := 0.0
 
 
 func _ready() -> void:
@@ -511,6 +513,7 @@ func _physics_process(delta: float) -> void:
 			player.follow_target(delta)
 		else:
 			player.step(Vector2.ZERO, delta)
+	_life_physics(delta)
 	tick(delta)
 
 
@@ -531,6 +534,7 @@ func _place_cam(k: float) -> void:
 func _process(delta: float) -> void:
 	if player:
 		_place_cam(clampf(delta * 3.0, 0, 1))
+	_life_process(delta)
 	_update_tags()
 
 
@@ -683,3 +687,162 @@ func hearts(at: Vector3, n: int = 5) -> void:
 		tw.tween_property(s, "position:y", s.position.y + 0.9, 1.1).set_trans(Tween.TRANS_SINE)
 		tw.parallel().tween_property(s, "modulate:a", 0.0, 1.1).set_delay(0.4)
 		tw.tween_callback(s.queue_free)
+
+
+# ============================================================
+# ความมีชีวิตของฉาก
+# ============================================================
+## ต้นไม้/ผ้า/ป้ายไหวตามลม (หมุนรอบโคนเล็กน้อย)
+func sway(n: Node3D, amp_deg: float = 1.5, speed: float = 1.0) -> void:
+	_life.append({"k": "sway", "n": n, "a": amp_deg, "s": speed, "ph": randf() * TAU, "r0": n.rotation_degrees.z})
+
+## โคมแกว่ง / ไฟกะพริบ
+func flicker(l: OmniLight3D, amount: float = 0.15, speed: float = 7.0) -> void:
+	_life.append({"k": "flicker", "n": l, "e0": l.light_energy, "a": amount, "s": speed, "ph": randf() * TAU})
+
+## ของที่เคลื่อนที่วนไปเรื่อย ๆ (รถ เมฆ นก) — ออกขอบ x1 แล้ววนกลับ x0
+func drift(n: Node3D, vel: Vector3, x0: float, x1: float, frames: Array = [], bob: float = 0.0) -> void:
+	_life.append({"k": "drift", "n": n, "v": vel, "x0": x0, "x1": x1, "f": frames, "bob": bob, "y0": n.position.y, "ph": randf() * TAU})
+
+## ไก่/นกพิราบ: เดินจิกหากินรอบ ๆ จุดเดิม
+func peck(s: Sprite3D, radius: float = 0.9) -> void:
+	_life.append({"k": "peck", "n": s, "home": s.position, "r": radius, "to": s.position, "w": randf_range(0.2, 2.0)})
+
+## คนเดินไปมาตามจุด (ไม่ชนผู้เล่น ไม่มีเสียงเท้า)
+func wander(look: Dictionary, pts: Array, speed_k: float = 0.5, pause: Vector2 = Vector2(0.6, 2.4)) -> Walker:
+	var w := npc(look, pts[0], "side")
+	w.collision_layer = 0
+	w.collision_mask = 0
+	w.quiet = true
+	w.speed_k = speed_k
+	_life.append({"k": "wander", "n": w, "pts": pts, "i": 0, "w": randf_range(0.0, pause.y), "p": pause})
+	return w
+
+## ควัน/ไอร้อนลอยขึ้น
+func smoke(pos: Vector3, amount: int = 10, c: Color = Color(0.92, 0.92, 0.95, 0.35), size: float = 0.22, rise: float = 0.45) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 2.6
+	p.preprocess = 2.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.08
+	p.direction = Vector3(0.15, 1, 0)
+	p.spread = 12
+	p.gravity = Vector3(0.05, 0, 0)
+	p.initial_velocity_min = rise * 0.7
+	p.initial_velocity_max = rise
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = curve
+	var grad := Gradient.new()
+	grad.set_color(0, Color(c.r, c.g, c.b, c.a))
+	grad.set_color(1, Color(c.r, c.g, c.b, 0.0))
+	p.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = Tex.puff()
+	q.material = m
+	p.mesh = q
+	p.position = pos
+	world.add_child(p)
+	return p
+
+## ใบไม้ปลิวร่วง
+func leaves(center: Vector3, ext: Vector3, amount: int = 8, c: Color = Color("7bbf5a")) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = amount
+	p.lifetime = 5.0
+	p.preprocess = 5.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = ext
+	p.direction = Vector3(1, -0.4, 0.2)
+	p.spread = 30
+	p.gravity = Vector3(0.1, -0.25, 0)
+	p.initial_velocity_min = 0.2
+	p.initial_velocity_max = 0.45
+	p.angular_velocity_min = -120
+	p.angular_velocity_max = 120
+	var q := QuadMesh.new()
+	q.size = Vector2(0.07, 0.05)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	q.material = m
+	p.mesh = q
+	p.position = center
+	world.add_child(p)
+	return p
+
+## ฉากหลังไกล (ภาพแบน ไม่รับแสง) — ใช้ปิดขอบแมพ
+func backdrop(t: Texture2D, pos: Vector3, ppm: float, tint: Color = Color.WHITE) -> MeshInstance3D:
+	var mi := quad(t, pos, 0.0, ppm, true)
+	mi.position.y = pos.y + t.get_height() / ppm * 0.5
+	var m: StandardMaterial3D = mi.material_override
+	if m:
+		m.albedo_color = tint
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+func _life_process(delta: float) -> void:
+	_life_t += delta
+	for e in _life:
+		var n = e.n
+		if not is_instance_valid(n):
+			continue
+		match e.k:
+			"sway":
+				n.rotation_degrees.z = e.r0 + sin(_life_t * e.s * 1.7 + e.ph) * e.a + sin(_life_t * e.s * 3.1 + e.ph * 2.0) * e.a * 0.3
+			"flicker":
+				n.light_energy = e.e0 * (1.0 + sin(_life_t * e.s + e.ph) * e.a * 0.6 + sin(_life_t * e.s * 2.3 + e.ph) * e.a * 0.4)
+			"drift":
+				n.position += e.v * delta
+				if e.v.x > 0 and n.position.x > e.x1:
+					n.position.x = e.x0
+				elif e.v.x < 0 and n.position.x < e.x0:
+					n.position.x = e.x1
+				if e.bob > 0.0:
+					n.position.y = e.y0 + sin(_life_t * 9.0 + e.ph) * e.bob
+				if e.f.size() > 1 and n is Sprite3D:
+					n.texture = e.f[int(_life_t * 6.0 + e.ph) % e.f.size()]
+			"peck":
+				var to: Vector3 = e.to
+				var d: Vector3 = to - n.position
+				if d.length() > 0.03:
+					n.position += d.normalized() * minf(d.length(), 0.6 * delta)
+					n.flip_h = d.x < 0
+					n.position.y = e.home.y + absf(sin(_life_t * 14.0)) * 0.03
+				else:
+					e.w -= delta
+					n.rotation_degrees.z = (-12.0 if not n.flip_h else 12.0) * maxf(0.0, sin(_life_t * 10.0))
+					if e.w <= 0.0:
+						n.rotation_degrees.z = 0.0
+						e.w = randf_range(0.8, 3.0)
+						var a := randf() * TAU
+						e.to = e.home + Vector3(cos(a), 0, sin(a) * 0.5) * randf_range(0.2, e.r)
+
+
+func _life_physics(delta: float) -> void:
+	for e in _life:
+		if e.k != "wander" or not is_instance_valid(e.n):
+			continue
+		var w: Walker = e.n
+		if w.target != null:
+			w.follow_target(delta)
+			continue
+		e.w -= delta
+		w.step(Vector2.ZERO, delta)
+		if e.w <= 0.0:
+			e.i = (e.i + 1) % e.pts.size()
+			w.walk_to(e.pts[e.i])
+			e.w = randf_range(e.p.x, e.p.y)

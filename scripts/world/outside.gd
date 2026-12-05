@@ -7,6 +7,7 @@ var phase := "work"          # work · evening
 var friends: Array[Walker] = []
 var skip_btn: Button
 var lamps: Array = []
+const W := 64.0      # ความกว้างพื้นทั้งฉาก (กว้างกว่ามุมกล้อง จะได้ไม่เห็นขอบแมพ)
 
 
 func setup(args: Dictionary) -> void:
@@ -56,7 +57,7 @@ func build() -> void:
 
 func _trees(xs: Array, z: float, kind: int = 0) -> void:
 	for x in xs:
-		prop(Tex.tree(kind + int(x) % 2), Vector3(x, 0, z), 0.06)
+		_tree(Tex.tree(kind + int(x) % 2), Vector3(x, 0, z))
 
 ## โคมไฟริมทางเท้า (ตอนเย็นเปิดไฟ)
 func _lamps(xs: Array, z: float) -> void:
@@ -67,11 +68,18 @@ func _lamps(xs: Array, z: float) -> void:
 
 ## ถนนด้านหน้า + ขอบทางเท้า
 func _road(z0: float = 2.2) -> void:
-	box(Vector3(20.4, 0.07, 0.5), Vector3(0, 0.0, z0 - 0.35), mat(Tex.grass(), 32), false)   # แนวหญ้าริมทางเท้า
-	box(Vector3(20.4, 0.08, 2.6), Vector3(0, 0.0, z0 + 1.3), mat(Tex.asphalt(), 32), false)
-	box(Vector3(20.4, 0.16, 0.22), Vector3(0, 0.05, z0), flat(Color("d9d4ca")), false)
-	for i in 10:
-		box(Vector3(1.0, 0.02, 0.1), Vector3(-9 + i * 2.0, 0.05, z0 + 1.4), flat(Color("f4f1e6")), false)
+	box(Vector3(W, 0.07, 0.5), Vector3(0, 0.0, z0 - 0.35), mat(Tex.grass(), 32), false)   # แนวหญ้าริมทางเท้า
+	box(Vector3(W, 0.08, 2.6), Vector3(0, 0.0, z0 + 1.3), mat(Tex.asphalt(), 32), false)
+	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0), flat(Color("d9d4ca")), false)
+	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0 + 2.7), flat(Color("d9d4ca")), false)
+	box(Vector3(W, 0.07, 3.0), Vector3(0, 0.0, z0 + 4.3), mat(Tex.paving(Color("cfc4b0")), 32), false)   # ทางเท้าฝั่งตรงข้าม
+	for i in 32:
+		box(Vector3(1.0, 0.02, 0.1), Vector3(-31 + i * 2.0, 0.05, z0 + 1.4), flat(Color("f4f1e6")), false)
+	# ทางม้าลายหน้าทางเข้า
+	for i in 6:
+		box(Vector3(0.32, 0.02, 2.3), Vector3(-1.5 + i * 0.6, 0.05, z0 + 1.3), flat(Color("f4f1e6")), false)
+	# รถวิ่งไปมา 2 เลน
+	_traffic(z0 + 0.65, z0 + 1.95)
 
 ## กระถางต้นไม้ยาว
 func _planter(pos: Vector3, w: float) -> void:
@@ -82,9 +90,51 @@ func _planter(pos: Vector3, w: float) -> void:
 		prop(Tex.bush(), pos + Vector3(-w * 0.5 + 0.55 + i * 1.1, 0.42, 0), 0.04)
 
 
+## รถวิ่งบนถนน: เลนหน้าไปขวา เลนหลังไปซ้าย (วนไม่รู้จบ)
+func _traffic(z_right: float, z_left: float) -> void:
+	var cars := [Tex.car(Color("3f86d6")), Tex.moto_rider(Color("e0574f"), Color("f2a33a")), Tex.pickup(), Tex.car(Color("e8e2d6")),
+		Tex.moto_rider(Color("2b2b35"), Color("4fa65e"), Color("e0574f")), Tex.car(Color("c8302e"))]
+	for i in cars.size():
+		var right := i % 2 == 0
+		var t: Texture2D = cars[i]
+		var s := prop(t, Vector3(-30.0 + i * 11.0 + randf() * 3.0, 0.05, z_right if right else z_left), 0.042)
+		s.flip_h = not right
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sp := randf_range(2.2, 3.2) if t.get_width() > 40 else randf_range(3.2, 4.0)
+		drift(s, Vector3(sp if right else -sp, 0, 0), -34.0, 34.0, [], 0.012)
+
+## ฟ้า: เมฆลอย + ฝูงนก
+func _sky_life(y: float = 9.0, z: float = -12.0) -> void:
+	for i in 5:
+		var c := prop(Tex.cloud(i % 2), Vector3(-28.0 + i * 13.0, y + randf_range(-1.0, 1.5), z - randf_range(0, 4)), 0.1)
+		c.shaded = false
+		c.modulate = Color(1, 1, 1, 0.92)
+		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		drift(c, Vector3(randf_range(0.18, 0.32), 0, 0), -36.0, 36.0)
+	for flock in 2:
+		var base := Vector3(-24.0 + flock * 26.0, y - 2.6 + flock * 0.8, z * 0.5)
+		for k in 4:
+			var b := prop(Tex.bird(k % 2), base + Vector3(-k * 0.5, -absf(k - 1.5) * 0.25, k * 0.2), 0.04)
+			b.shaded = false
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			drift(b, Vector3(1.4, 0, 0), -30.0, 30.0, [Tex.bird(0), Tex.bird(1)], 0.05)
+
+## ต้นไม้ที่ไหวตามลม
+func _tree(t: Texture2D, pos: Vector3, px: float = 0.06, amp: float = 1.2) -> Sprite3D:
+	var s := prop(t, pos, px)
+	sway(s, amp, randf_range(0.7, 1.1))
+	return s
+
+## ตึกเล็ก ๆ ใช้ปิดขอบฉาก (กล่อง + หน้าตึก + หลังคา)
+func _bldg(pos: Vector3, sz: Vector3, wall: Color, glass: Color, roof_c: Color = Color(0, 0, 0, 0)) -> void:
+	box(sz, pos + Vector3(0, sz.y * 0.5, 0), mat(Tex.facade(wall, glass), 32), false)
+	if roof_c.a > 0.0:
+		box(Vector3(sz.x + 0.2, 0.3, sz.z + 0.2), pos + Vector3(0, sz.y + 0.15, 0), flat(roof_c), false)
+
+
 func _hospital() -> void:
 	env.tonemap_exposure = 0.74
-	island(Vector2(20.4, 9.6), Vector3(0, 0, -1.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
 	box(Vector3(7.0, 9.6, 2.0), Vector3(4.2, 4.8, -6.6), mat(Tex.facade(Color("dfe4ea"), Color("7fb0d8")), 32), false)
@@ -108,15 +158,63 @@ func _hospital() -> void:
 	_trees([-8.6, 8.6], -2.9)
 	prop(Tex.bench(), Vector3(-4.6, 0, -2.2), 0.045)
 	prop(Tex.bench(), Vector3(4.8, 0, -2.2), 0.045)
-	prop(Tex.ambulance(), Vector3(6.6, 0.05, 3.0), 0.05)
 	_lamps([-7.3, 7.4], -2.2)
+	_hospital_outskirts()
 	# คนไข้ + พยาบาล ให้ฉากมีชีวิต
 	npc(Chars.patient(), Vector3(-4.0, 0, -1.5), "down")
 	var nurse := Chars.aoey()
 	nurse.outfit = "scrub_sky"; nurse.hair = "pony"; nurse.hair_c = 1; nurse.hat = "scrub"
 	npc(nurse, Vector3(-3.2, 0, -1.4), "side", true)
+	# คนเดินไปมาหน้าโรงพยาบาล
+	var visitor := {"hair": "short", "hair_c": 0, "skin": 2, "eyes": 1, "outfit": "casual", "bottom": "pants"}
+	wander(visitor, [Vector3(8.6, 0, 1.0), Vector3(0.8, 0, 1.4), Vector3(-8.6, 0, 1.2), Vector3(-0.6, 0, -1.4)], 0.45)
+	var doc := {"hair": "bob", "hair_c": 1, "skin": 1, "eyes": 2, "outfit": "scrub_mint", "bottom": "pants", "hat": "none", "acc": "stetho"}
+	wander(doc, [Vector3(8.4, 0, -1.6), Vector3(1.6, 0, -1.7), Vector3(1.6, 0, -1.2), Vector3(8.4, 0, -1.2)], 0.5, Vector2(1.5, 3.5))
+	var aunt := {"hair": "bun", "hair_c": 6, "skin": 2, "eyes": 0, "outfit": "dress", "bottom": "skirt"}
+	wander(aunt, [Vector3(-2.0, 0, 1.6), Vector3(-8.8, 0, 1.6)], 0.35, Vector2(2.0, 4.0))
+	for pg in [Vector3(4.2, 0, -0.6), Vector3(4.7, 0, -0.3), Vector3(-6.6, 0, 0.8)]:
+		var b := prop(Tex.chicken(true), pg, 0.024)
+		b.modulate = Color("aab0c0")
+		peck(b, 0.7)
+	leaves(Vector3(8.6, 2.6, -2.9), Vector3(0.8, 0.4, 0.4), 4)
+	leaves(Vector3(-8.6, 2.6, -2.9), Vector3(0.8, 0.4, 0.4), 4)
 	add_item("entrance", "ทางเข้าโรงพยาบาล", AABB(Vector3(-1.2, 0, -3.0), Vector3(2.4, 1.6, 0.6)), Vector3(0, 0, -1.2), true)
 	add_item("bench", "ม้านั่ง", AABB(Vector3(4.0, 0, -2.4), Vector3(1.6, 0.7, 0.4)), Vector3(4.8, 0, -1.5))
+
+
+## รอบนอกโรงพยาบาล: ปีกอาคาร ลานจอดรถ ห้องฉุกเฉิน ตึกในเมืองไกล ๆ
+func _hospital_outskirts() -> void:
+	backdrop(Tex.skyline(), Vector3(0, 0, -16.0), 3.0, Color(0.93, 0.97, 1.0))
+	_sky_life(10.5, -12.0)
+	# ปีกอาคารซ้าย-ขวา + ตึกสูงอีกหลัง
+	box(Vector3(10.0, 7.2, 3.0), Vector3(-15.2, 3.6, -5.6), mat(Tex.facade(Color("e4e8ee"), Color("86b6da")), 32), false)
+	box(Vector3(10.2, 0.3, 3.2), Vector3(-15.2, 7.3, -5.6), flat(Color("3f86d6")), false)
+	box(Vector3(6.0, 12.0, 2.4), Vector3(-6.4, 6.0, -8.4), mat(Tex.facade(Color("d6dde6"), Color("7fb0d8")), 32), false)
+	box(Vector3(11.0, 6.0, 3.0), Vector3(15.6, 3.0, -5.6), mat(Tex.facade(Color("eef0f3"), Color("7fb0d8")), 32), false)
+	box(Vector3(11.2, 0.3, 3.2), Vector3(15.6, 6.15, -5.6), flat(Color("3f86d6")), false)
+	# ห้องฉุกเฉิน (ขวา): หลังคายื่น + รถพยาบาลจอด
+	box(Vector3(5.6, 0.22, 3.0), Vector3(13.6, 2.6, -2.6), flat(Color("f6f7fa")), false)
+	for px in [11.0, 16.2]:
+		box(Vector3(0.18, 2.6, 0.18), Vector3(px, 1.3, -1.2), flat(Color("dfe6ee")), false)
+	board("ห้องฉุกเฉิน  EMERGENCY", Vector3(13.6, 2.95, -1.12), Vector2(3.4, 0.45), Color("d8343c"), 15)
+	prop(Tex.ambulance(), Vector3(13.4, 0.02, -1.6), 0.05)
+	quad(Tex.glass_door(), Vector3(13.6, 0.76, -4.08), 0, 30)
+	# ลานจอดรถ (ซ้าย)
+	box(Vector3(9.0, 0.02, 0.08), Vector3(-14.6, 0.03, 0.4), flat(Color("f4f1e6")), false)
+	for i in 5:
+		box(Vector3(0.08, 0.02, 1.2), Vector3(-10.4 - i * 2.1, 0.03, -0.2), flat(Color("f4f1e6")), false)
+	var pc := [Color("3f86d6"), Color("e8e2d6"), Color("c8302e"), Color("2b2b35")]
+	for i in 4:
+		prop(Tex.car(pc[i]) if i != 2 else Tex.pickup(), Vector3(-11.45 - i * 2.1, 0.02, -0.3 - (i % 2) * 0.12), 0.037)
+	_planter(Vector3(-10.2, 0, -2.6), 1.6)
+	board("P  ที่จอดรถผู้มาติดต่อ", Vector3(-11.6, 1.3, -2.2), Vector2(2.2, 0.4), Color("2f6fb8"), 12, 1.1)
+	# ต้นไม้ + ไฟทาง ด้านนอก
+	for tx in [-18.5, -12.4, 11.0, 18.4]:
+		_tree(Tex.tree(int(absf(tx)) % 3), Vector3(tx, 0, -3.2))
+	for tx in [-14.0, 14.0]:
+		prop(Tex.lamp_post(false), Vector3(tx, 0, 1.8), 0.055)
+	for i in 4:
+		prop(Tex.flowers([Color("e86a8a"), Color("f2a33a"), Color("b68ad6"), Color("e86a8a")][i]), Vector3(-2.6 + i * 1.7, 0.42, -3.0), 0.03)
 
 
 func _stilt_house(x: float, z: float, wall_c: Color, roof_m: Material) -> void:
@@ -140,10 +238,11 @@ func _stilt_house(x: float, z: float, wall_c: Color, roof_m: Material) -> void:
 
 func _community() -> void:
 	env.background_color = Color("a8daf5")
-	island(Vector2(20.4, 9.6), Vector3(0, 0, -1.0), mat(Tex.grass(), 32), 0.7)
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.grass(), 32), 0.7)
 	# ทางดินหน้าหมู่บ้าน (เดินได้) + ร่องหญ้าริมทาง
-	box(Vector3(20.4, 0.07, 2.2), Vector3(0, 0.0, 1.0), mat(Tex.dirt(), 32), false)
-	box(Vector3(20.4, 0.08, 1.5), Vector3(0, 0.0, 3.0), mat(Tex.grass(), 32), false)
+	box(Vector3(W, 0.07, 3.4), Vector3(0, 0.0, 1.6), mat(Tex.dirt(), 32), false)
+	box(Vector3(W, 0.02, 0.5), Vector3(0, 0.05, 2.75), mat(Tex.grass(), 32), false)   # หญ้ากลางทางเกวียน
+	_community_outskirts()
 	# บ้านใต้ถุนสูง 2 หลัง
 	_stilt_house(-5.4, -3.4, Color("b98352"), mat(Tex.zinc(Color("7c90a3")), 32))
 	_stilt_house(5.6, -3.6, Color("a5693f"), mat(Tex.roof(Color("b8443d")), 32))
@@ -176,23 +275,90 @@ func _community() -> void:
 	box(Vector3(6.6, 0.02, 0.02), Vector3(-6.0, 4.48, -0.2), flat(Color("2a2a33")), false)
 	# ต้นไม้ กล้วย มะพร้าว ไก่
 	_trees([-2.6, 2.8], -5.0, 1)
-	prop(Tex.banana(), Vector3(-8.6, 0, -3.4), 0.05)
-	prop(Tex.banana(), Vector3(3.0, 0, -2.0), 0.045)
-	prop(Tex.palm(), Vector3(8.8, 0, -1.6), 0.07)
-	for c in [[Vector3(1.4, 0, 0.3), false], [Vector3(2.0, 0, 0.9), true], [Vector3(-3.6, 0, 0.2), false]]:
+	sway(prop(Tex.banana(), Vector3(-8.6, 0, -3.4), 0.05), 2.0)
+	sway(prop(Tex.banana(), Vector3(3.0, 0, -2.0), 0.045), 2.0)
+	sway(prop(Tex.palm(), Vector3(8.8, 0, -1.6), 0.07), 1.4, 0.8)
+	for c in [[Vector3(1.4, 0, 0.3), false], [Vector3(2.0, 0, 0.9), true], [Vector3(-3.6, 0, 0.2), false], [Vector3(6.4, 0, -1.2), false], [Vector3(-7.0, 0, -1.4), true]]:
 		var ck := prop(Tex.chicken(c[1]), c[0], 0.035)
-		ck.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		peck(ck, 1.1)
 	for bx in [-1.9, 1.9]:
 		prop(Tex.bush(), Vector3(bx, 0, -1.6), 0.045)
 	# ยายนั่งรอที่แคร่
 	npc(Chars.elder(), Vector3(-5.0, 0, -1.9), "down")
+	# หมานอนใต้ถุน + เตาถ่านมีควัน
+	prop(Tex.dog(true), Vector3(4.4, 0, -2.4), 0.035)
+	box(Vector3(0.4, 0.35, 0.4), Vector3(6.9, 0.18, -2.5), flat(Color("8a5a3a")), false)
+	box(Vector3(0.3, 0.04, 0.3), Vector3(6.9, 0.37, -2.5), flat(Color("ff7a3a")), false)
+	smoke(Vector3(6.9, 0.5, -2.5), 9, Color(0.9, 0.9, 0.92, 0.4), 0.3, 0.4)
+	# ชาวบ้านเดินไปมา
+	var farmer := {"hair": "short", "hair_c": 0, "skin": 3, "eyes": 0, "outfit": "casual", "bottom": "pants", "hat": "sun"}
+	wander(farmer, [Vector3(8.8, 0, 1.6), Vector3(-8.8, 0, 1.6)], 0.4, Vector2(1.5, 3.0))
+	var kid := {"hair": "twin", "hair_c": 0, "skin": 2, "eyes": 0, "outfit": "casual", "bottom": "skirt"}
+	wander(kid, [Vector3(-1.4, 0, -0.6), Vector3(1.8, 0, 0.4), Vector3(-0.4, 0, 1.2)], 0.75, Vector2(0.3, 1.2))
+	var vhv := {"hair": "bun", "hair_c": 0, "skin": 2, "eyes": 1, "outfit": "comm_vest", "bottom": "pants"}
+	wander(vhv, [Vector3(1.6, 0, -1.6), Vector3(4.2, 0, -1.2), Vector3(4.2, 0, -1.7)], 0.4, Vector2(2.0, 4.0))
 	add_item("entrance", "ศาลา อสม.", AABB(Vector3(-1.4, 0, -4.0), Vector3(2.8, 2.2, 1.8)), Vector3(0, 0, -1.2), true)
 	add_item("bench", "แคร่ไม้ใต้ถุนบ้าน", AABB(Vector3(-6.45, 0, -3.15), Vector3(1.7, 0.6, 0.9)), Vector3(-6.2, 0, -1.7))
 
 
+## รอบนอกหมู่บ้าน: ทุ่งนา ห้างนา บ้านเพื่อนบ้าน ทิวไม้ ภูเขาไกล ๆ
+func _community_outskirts() -> void:
+	backdrop(Tex.hills(), Vector3(0, -0.2, -17.0), 3.0, Color(1, 1, 1))
+	_sky_life(8.5, -12.0)
+	# ทิวไม้หลังหมู่บ้าน
+	for i in 14:
+		var tx := -24.0 + i * 3.7 + randf_range(-0.6, 0.6)
+		_tree(Tex.tree(i % 3), Vector3(tx, 0, -8.0 - (i % 3) * 0.9), 0.065, 0.9)
+	for tx in [-11.0, -3.6, 9.4, 13.0]:
+		sway(prop(Tex.palm(), Vector3(tx, 0, -6.6), 0.07), 1.2, 0.8)
+	# ทุ่งนาฝั่งซ้าย + คันนา + ห้างนา
+	box(Vector3(14.0, 0.04, 8.0), Vector3(-18.0, 0.0, -3.0), mat(Tex.paddy(), 32), false)
+	for zz in [-6.9, -3.0, 0.9]:
+		box(Vector3(14.0, 0.12, 0.3), Vector3(-18.0, 0.04, zz), mat(Tex.grass(), 32), false)
+	var hm := mat(Tex.wood(Color("c49a5c")), 32)
+	for px in [-14.8, -13.2]:
+		for pz in [-4.6, -3.6]:
+			box(Vector3(0.1, 1.0, 0.1), Vector3(px, 0.5, pz), hm, false)
+	box(Vector3(1.9, 0.08, 1.3), Vector3(-14.0, 1.0, -4.1), hm, false)
+	gable(Vector3(-14.0, 1.9, -4.1), 2.3, 1.7, 0.7, mat(Tex.roof(Color("c9a86a")), 32))
+	for px in [-14.9, -13.1]:
+		box(Vector3(0.08, 0.9, 0.08), Vector3(px, 1.45, -3.5), hm, false)
+	# หุ่นไล่กา
+	box(Vector3(0.08, 1.4, 0.08), Vector3(-17.0, 0.7, -1.6), hm, false)
+	box(Vector3(1.0, 0.08, 0.08), Vector3(-17.0, 1.1, -1.6), hm, false)
+	box(Vector3(0.5, 0.5, 0.1), Vector3(-17.0, 0.95, -1.6), flat(Color("3f86d6")), false)
+	box(Vector3(0.7, 0.12, 0.6), Vector3(-17.0, 1.55, -1.6), flat(Color("e0b23a")), false)
+	# รั้วไม้ไผ่ริมทาง
+	for fx in [-11.6, -10.6, 10.6, 11.6, 12.6]:
+		prop(Tex.fence(), Vector3(fx, 0, -0.4), 0.032)
+	# บ้านเพื่อนบ้านฝั่งขวา + ราวตากผ้า
+	_stilt_house(15.8, -3.4, Color("b07c4a"), mat(Tex.zinc(Color("9aa8b4")), 32))
+	box(Vector3(0.06, 1.3, 0.06), Vector3(11.0, 0.65, -1.4), hm, false)
+	box(Vector3(0.06, 1.3, 0.06), Vector3(13.4, 0.65, -1.4), hm, false)
+	box(Vector3(2.4, 0.02, 0.02), Vector3(12.2, 1.28, -1.4), flat(Color("3a3a48")), false)
+	var cc := [Color("e86a8a"), Color("f6f7fa"), Color("3f86d6"), Color("f2a33a")]
+	for i in 4:
+		var cl := prop(Tex.cloth(cc[i]), Vector3(11.3 + i * 0.6, 0.92, -1.4), 0.035)
+		sway(cl, 6.0, 1.6)
+	for bx in [-12.4, 17.6, 19.6]:
+		sway(prop(Tex.banana(), Vector3(bx, 0, -0.8), 0.05), 2.0)
+	# พุ่มไม้ริมทางเกวียน
+	for bx in [-10.0, -4.0, 5.0, 8.0]:
+		prop(Tex.bush(), Vector3(bx, 0, 3.6), 0.045)
+	# มอเตอร์ไซค์ชาวบ้านขับผ่าน
+	var m1 := prop(Tex.moto_rider(Color("e0574f"), Color("f6f7fa"), Color("e0b23a")), Vector3(-30, 0.04, 2.6), 0.042)
+	m1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drift(m1, Vector3(3.0, 0, 0), -34.0, 34.0, [], 0.02)
+	var m2 := prop(Tex.moto_rider(Color("3f86d6"), Color("e86a8a"), Color("f6f7fa")), Vector3(14, 0.04, 3.0), 0.042)
+	m2.flip_h = true
+	m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	drift(m2, Vector3(-2.6, 0, 0), -34.0, 34.0, [], 0.02)
+	leaves(Vector3(0, 3.0, -5.0), Vector3(8.0, 0.5, 1.0), 10)
+
+
 func _faculty() -> void:
 	env.tonemap_exposure = 0.74
-	island(Vector2(20.4, 9.6), Vector3(0, 0, -1.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	var fm := mat(Tex.facade(Color("ebe2d2"), Color("8fb6d6")), 32)
 	box(Vector3(18.6, 5.6, 1.8), Vector3(0, 2.8, -4.7), fm)
@@ -219,6 +385,22 @@ func _faculty() -> void:
 	_planter(Vector3(-5.6, 0, -3.5), 3.4)
 	_trees([-8.6, 8.8], -2.6, 2)
 	prop(Tex.bench(), Vector3(-7.6, 0, -1.6), 0.045)
+	# รอบนอก: ตึกเรียนข้าง ๆ ตึกไกล ๆ ต้นไม้ นักศึกษาเดินไปมา
+	backdrop(Tex.skyline(), Vector3(0, 0, -16.0), 3.0, Color(0.95, 0.97, 1.0))
+	_sky_life(10.0, -12.0)
+	box(Vector3(10.0, 6.8, 3.0), Vector3(-15.4, 3.4, -5.4), mat(Tex.facade(Color("e6dccb"), Color("8fb6d6")), 32), false)
+	box(Vector3(10.2, 0.35, 3.2), Vector3(-15.4, 6.95, -5.4), flat(Color("8a6fc4")), false)
+	box(Vector3(10.0, 5.2, 3.0), Vector3(15.6, 2.6, -5.4), mat(Tex.facade(Color("efe7da"), Color("8fb6d6")), 32), false)
+	box(Vector3(10.2, 0.35, 3.2), Vector3(15.6, 5.35, -5.4), flat(Color("8a6fc4")), false)
+	for tx in [-18.2, -12.0, 11.6, 18.0]:
+		_tree(Tex.tree(2 - int(absf(tx)) % 2), Vector3(tx, 0, -2.8))
+	for i in 3:
+		prop(Tex.motorbike([Color("4fa65e"), Color("e86a8a"), Color("3f86d6")][i]), Vector3(-12.0 - i * 0.75, 0, -1.2 + (i % 2) * 0.1), 0.035)
+	var st1 := {"hair": "long", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "student", "bottom": "skirt"}
+	var st2 := {"hair": "short", "hair_c": 1, "skin": 3, "eyes": 1, "outfit": "student", "bottom": "pants"}
+	wander(st1, [Vector3(8.6, 0, 1.2), Vector3(-0.4, 0, -1.4), Vector3(-8.6, 0, 1.4)], 0.45)
+	wander(st2, [Vector3(8.8, 0, 0.4), Vector3(-8.8, 0, 0.6)], 0.5, Vector2(1.0, 3.0))
+	leaves(Vector3(8.8, 2.6, -2.6), Vector3(0.8, 0.4, 0.4), 4)
 	_lamps([-7.8, 6.4], -1.2)
 	# เพื่อนนักศึกษา
 	var s1 := Chars.namnao(); s1.outfit = "student"; s1.hair = "pony"; s1.hair_c = 1
