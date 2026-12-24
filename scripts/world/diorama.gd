@@ -7,6 +7,8 @@ const SHRINK := 2
 const PICK_LAYER := 2
 const FLOOR_LAYER := 4
 const REACH := 1.25
+const SURFACE := preload("res://assets/shaders/surface.gdshader")
+const SPRITE := preload("res://assets/shaders/sprite.gdshader")
 
 var container: SubViewportContainer
 var vp: SubViewport
@@ -33,6 +35,9 @@ var busy := 0              # > 0 = ห้ามผู้เล่นขยับ
 var _pending := ""         # ของที่กำลังเดินไปหา
 var signs := []            # ป้ายข้อความไทยที่ลอยตามจุดในโลก 3D
 var post: ShaderMaterial
+var fx: ShaderMaterial     # เงาตามซอก/ขอบ/เบลอ (อ่านความลึก)
+var _mats := {}
+static var _boxes := {}
 var _life := []          # สิ่งที่ขยับเองให้ฉากมีชีวิต (ต้นไม้ไหว รถวิ่ง นก ไก่ คนเดินเล่น)
 var _life_t := 0.0
 
@@ -63,24 +68,20 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("2b3352")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("f3e6d6")
-	env.ambient_light_energy = 0.34
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.88
+	env.ambient_light_color = Color("ccd6f5")
+	env.ambient_light_energy = 0.52
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # สีของ pixel art ออกมาตรงตามที่วาด (ปรับโทนต่อใน post.gdshader)
 	env.glow_enabled = true
 	env.glow_intensity = 0.04
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.6
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.2
 	we.environment = env
 	world.add_child(we)
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
-	sun.light_color = Color("fff0d9")
-	sun.light_energy = 0.8
+	sun.light_color = Color("ffeccb")
+	sun.light_energy = 0.62
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
 	sun.shadow_opacity = 0.7
@@ -92,6 +93,9 @@ func _ready() -> void:
 	cam.fov = 29
 	cam.current = true
 	world.add_child(cam)
+	_screen_fx()
+	RenderingServer.global_shader_parameter_set("fx_cloud", 0.0)
+	RenderingServer.global_shader_parameter_set("fx_wind", 1.0)
 
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -126,30 +130,95 @@ func on_item(_id: String) -> void:
 # ============================================================
 # ตัวช่วยสร้างฉาก
 # ============================================================
-func mat(t: Texture2D, ppm: float = 32.0, tint: Color = Color.WHITE) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = t
-	m.albedo_color = tint
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.roughness = 1.0
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
+## แผ่นเต็มจอหน้ากล้อง: เงาตามซอก เส้นขอบ เบลอตามระยะ (assets/shaders/screen_fx.gdshader)
+func _screen_fx() -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	mi.mesh = q
+	fx = ShaderMaterial.new()
+	fx.shader = preload("res://assets/shaders/screen_fx.gdshader")
+	fx.render_priority = -100   # วาดก่อนควัน/แสง/ป้ายโปร่งใสอื่น ๆ
+	mi.material_override = fx
+	mi.extra_cull_margin = 16384.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(mi)
+
+## วัสดุแบบมี texture ปูตามพิกัดโลก · ground = พื้นกว้าง (ไล่สีเป็นหย่อม)
+func mat(t: Texture2D, ppm: float = 32.0, tint: Color = Color.WHITE, ground: float = 0.0) -> ShaderMaterial:
+	var key := "%d_%s_%s_%s" % [t.get_rid().get_id() if t else 0, ppm, tint.to_html(), ground]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = SURFACE
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("ground", ground)
 	if t:
-		m.uv1_scale = Vector3.ONE * (ppm / t.get_width())
+		m.set_shader_parameter("tex", t)
+		m.set_shader_parameter("use_tex", true)
+		m.set_shader_parameter("tex_scale", ppm / t.get_width())
+	_mats[key] = m
 	return m
 
-func flat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
+## วัสดุสีเรียบ (มีเกรนบาง ๆ) · glow > 0 = เรืองแสงเอง
+func flat(c: Color, glow: float = 0.0) -> ShaderMaterial:
+	var key := "f_%s_%s" % [c.to_html(), glow]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = SURFACE
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("glow", glow)
+	_mats[key] = m
+	return m
+
+## กล่องลบมุม (ขอบรับแสงเป็นเส้น) — แชร์ mesh ตามขนาด
+static func bevel_box(sz: Vector3) -> ArrayMesh:
+	if _boxes.has(sz):
+		return _boxes[sz]
+	var h := sz * 0.5
+	var b := minf(0.035, minf(sz.x, minf(sz.y, sz.z)) * 0.22)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad_of := func(p: Array, n: Vector3, edge: float) -> void:
+		st.set_normal(n)
+		st.set_color(Color(edge, 0, 0))
+		var o := [0, 1, 2, 0, 2, 3] if p.size() == 4 else [0, 1, 2]
+		if (p[1] - p[0]).cross(p[2] - p[0]).dot(n) > 0.0:   # Godot วางหน้าแบบตามเข็ม
+			o.reverse()
+		for i in o:
+			st.add_vertex(p[i])
+	var ax := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	for i in 3:
+		var u: Vector3 = ax[(i + 1) % 3]
+		var v: Vector3 = ax[(i + 2) % 3]
+		var hu := h.dot(u)
+		var hv := h.dot(v)
+		var hi := h.dot(ax[i])
+		for s in [-1.0, 1.0]:
+			var c: Vector3 = ax[i] * hi * s
+			quad_of.call([c - u * (hu - b) - v * (hv - b), c + u * (hu - b) - v * (hv - b), c + u * (hu - b) + v * (hv - b), c - u * (hu - b) + v * (hv - b)], ax[i] * s, 0.0)
+		# ขอบ 4 เส้นที่ขนานกับแกน i
+		for su in [-1.0, 1.0]:
+			for sv in [-1.0, 1.0]:
+				var a0: Vector3 = u * su * hu + v * sv * (hv - b)
+				var a1: Vector3 = u * su * (hu - b) + v * sv * hv
+				var e: Vector3 = ax[i] * (hi - b)
+				quad_of.call([a0 - e, a0 + e, a1 + e, a1 - e], (u * su + v * sv).normalized(), 1.0)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz_ in [-1.0, 1.0]:
+				var k := Vector3(sx, sy, sz_)
+				var o := h - Vector3.ONE * b
+				quad_of.call([Vector3(h.x, o.y, o.z) * k, Vector3(o.x, h.y, o.z) * k, Vector3(o.x, o.y, h.z) * k], k.normalized(), 1.0)
+	var m := st.commit()
+	_boxes[sz] = m
 	return m
 
 ## กล่อง (ผนัง พื้น เฟอร์นิเจอร์) — solid = ชนได้
 func box(sz: Vector3, pos: Vector3, m: Material, solid: bool = true, parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
+	mi.mesh = bevel_box(sz)
 	mi.material_override = m
 	mi.position = pos
 	(parent if parent else world).add_child(mi)
@@ -231,7 +300,26 @@ func prop(t: Texture2D, pos: Vector3, px: float = 0.03, billboard: bool = false)
 		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	s.position = pos
 	world.add_child(s)
+	_finish_prop.call_deferred(s)
 	return s
+
+## ใส่ shader ของสไปรต์ หลังฉากลูกตั้งค่าเสร็จ (ข้ามตัวที่ไม่รับแสงหรือหันตามกล้อง)
+func _finish_prop(s: Sprite3D) -> void:
+	if is_instance_valid(s) and s.shaded and s.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+		lit_sprite(s)
+
+static func lit_sprite(s: Sprite3D, round_k: float = 0.55) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = SPRITE
+	m.set_shader_parameter("round_k", round_k)
+	m.set_shader_parameter("world_px", s.pixel_size)
+	var sync := func():
+		if s.texture:
+			m.set_shader_parameter("tex", s.texture)
+			m.set_shader_parameter("px_size", s.texture.get_size())
+	sync.call()
+	s.texture_changed.connect(sync)
+	s.material_override = m
 
 func omni(pos: Vector3, c: Color, energy: float, rng: float, shadow: bool = false) -> OmniLight3D:
 	var l := OmniLight3D.new()

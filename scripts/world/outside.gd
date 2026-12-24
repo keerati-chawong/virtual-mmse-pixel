@@ -20,16 +20,12 @@ func build() -> void:
 	env.background_color = Color("9fd3f0")
 	env.ambient_light_color = Color("eef4ff")
 	env.ambient_light_energy = 0.38
-	env.adjustment_contrast = 1.14
-	env.adjustment_saturation = 1.14
-	env.tonemap_exposure = 0.9
 	env.glow_enabled = false
 	sun.light_energy = 0.72
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	cam_offset = Vector3(0, 6.2, 13.2)
 	cam_clamp = Rect2(-4.6, -0.6, 9.2, 0.8)
 	cam_y = 1.6
-	post.set_shader_parameter("focus_center", 0.58)
 
 	# ขอบเขตที่เดินได้: ลานหน้าอาคาร x −9.2..9.2 · z −1.9..1.9 (หน้าสุดเป็นถนน/ทางดิน เดินไม่ได้)
 	walk_floor(Vector2(20, 8), Vector3(0, 0, -0.4))
@@ -135,7 +131,6 @@ func _bldg(pos: Vector3, sz: Vector3, wall: Color, glass: Color, roof_c: Color =
 
 
 func _hospital() -> void:
-	env.tonemap_exposure = 0.86
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
@@ -224,7 +219,7 @@ func _stilt_house(x: float, z: float, wall_c: Color, roof_m: Material) -> void:
 	for px in [-1.6, 1.6]:
 		for pz in [-1.1, 1.1]:
 			box(Vector3(0.16, 1.4, 0.16), Vector3(x + px, 0.7, z + pz), post_m, false)
-	box(Vector3(3.6, 1.4, 2.4), Vector3(x, 0.7, z), StandardMaterial3D.new(), true).visible = false   # ใต้ถุนเดินทะลุไม่ได้
+	box(Vector3(3.6, 1.4, 2.4), Vector3(x, 0.7, z), flat(Color.WHITE), true).visible = false   # ใต้ถุนเดินทะลุไม่ได้
 	box(Vector3(3.6, 0.12, 2.6), Vector3(x, 1.42, z), post_m, false)
 	box(Vector3(3.4, 1.7, 2.3), Vector3(x, 2.33, z), mat(Tex.planks(wall_c), 32), false)
 	gable(Vector3(x, 3.15, z), 4.2, 3.2, 1.3, roof_m)
@@ -359,7 +354,6 @@ func _community_outskirts() -> void:
 
 
 func _faculty() -> void:
-	env.tonemap_exposure = 0.86
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
 	_road()
 	var fm := mat(Tex.facade(Color("ebe2d2"), Color("8fb6d6")), 32)

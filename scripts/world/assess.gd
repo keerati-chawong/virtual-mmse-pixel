@@ -21,11 +21,9 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 9 * 60)
-	env.tonemap_exposure = 0.9
 	env.ambient_light_energy = 0.4
 	cam_offset = Vector3(0, 5.2, 10.2)
 	cam_y = 0.9
-	post.set_shader_parameter("focus_center", 0.56)
 	var sc := M.scn()
 	plook = _patient_look(sc)
 	if M.is_comm():

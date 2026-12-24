@@ -24,7 +24,6 @@ func build() -> void:
 	cam_offset = Vector3(0, 3.6, 12.5)
 	cam_clamp = Rect2(-2.0, 0.6, 4.0, 1.0)
 	cam_y = 2.2
-	post.set_shader_parameter("focus_center", 0.5)
 
 	box(Vector3(30, 0.3, 9), Vector3(0, -0.15, 0), mat(Tex.fabric(Color("3a2440"), Color("44304a"), 4), 32), false)
 	walk_floor(Vector2(14, 5), Vector3(0, 0, 0.4))
