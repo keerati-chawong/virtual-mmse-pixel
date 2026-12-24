@@ -38,6 +38,8 @@ func run(m: Node, d: String) -> void:
 	G.day = 6
 	G.look.hair = "bun"
 	Prof.add_coins(100)
+	Prof.stat_add("ทดสอบสถิติ", 4)
+	G.fate.told["7"] = {"day": "rain"}
 	G.save()
 	if Acc.online():
 		await until(func(): return not Acc._meta().dirty and not Acc._syncing, 25.0)
@@ -54,8 +56,10 @@ func run(m: Node, d: String) -> void:
 		main._show("title", {})
 		await Acc._resume()
 		ok("เปิดเกมใหม่แล้วได้ความคืบหน้าจาก Sheet", G.day == 6 and Prof.coins() == 175)
+		ok("ดวงและสถิติมินิเกมตามมาด้วย", G.fate.told.has("7") and Prof.stat("ทดสอบสถิติ") == 4)
 	await Acc.logout()
-	ok("ออกจากระบบแล้วไม่เห็นเซฟของคนอื่น", G.day == 3 and not Acc.logged_in())
+	ok("ออกจากระบบแล้วไม่เห็นเซฟของคนอื่น", G.day == 3 and not Acc.logged_in()
+		and G.fate.told.is_empty() and Prof.stat("ทดสอบสถิติ") == 0)
 	if Acc.online():
 		Acc.meta = {}
 	main._show("title", {})

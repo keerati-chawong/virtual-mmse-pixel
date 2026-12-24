@@ -8,6 +8,7 @@ uniform float tex_scale = 1.0;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform float ground = 0.0;     // 1 = พื้นกว้าง: ไล่สีเป็นหย่อม ๆ ไม่ให้ลายซ้ำ
 uniform float glow = 0.0;
+uniform float edge = 1.0;       // 0 = mesh ไม่มี vertex color บอกขอบลบมุม
 
 varying vec3 wp;
 varying vec3 wn;
@@ -30,7 +31,7 @@ void fragment() {
 		float m = vnoise(q * 0.32) * 0.62 + vnoise(q * 1.25 + 9.0) * 0.38;
 		c *= m > 0.62 ? vec3(1.06, 1.045, 1.0) : (m < 0.36 ? vec3(0.90, 0.90, 0.95) : vec3(1.0));
 	}
-	c += c * COLOR.r * 0.22;    // ขอบกล่องที่ลบมุมไว้ รับแสงสว่างขึ้นเป็นเส้นบาง ๆ
+	c += c * COLOR.r * 0.22 * edge;    // ขอบกล่องที่ลบมุมไว้ รับแสงสว่างขึ้นเป็นเส้นบาง ๆ
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;

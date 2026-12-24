@@ -3,7 +3,6 @@ extends RefCounted
 ## แอนิเมชันแบบภาพขยายกลางจอ (await ได้ทุกอัน):
 ##   Fx.shower(parent, look)                 — อาบน้ำหลังม่าน น้ำไหลจากฝักบัว
 ##   Fx.eat(parent, look, kind, bites)       — กินทีละคำ (kind: kaprao · popcorn · icecream · moo_ping)
-##   Fx.phone_movie(parent, genre, secs)     — ดูหนังในมือถือ
 ##   Fx.phone_game(parent) -> int            — มินิเกมในมือถือ (กดตอนดาวตกถึงเส้น)
 
 
@@ -207,7 +206,7 @@ static func eat(parent: Control, look: Dictionary, kind: String = "kaprao", bite
 
 
 # ============================================================
-# มือถือ: ดูหนัง / เล่นเกม
+# มือถือ: เล่นเกม
 # ============================================================
 static func _phone(v: Control) -> Control:
 	var holder := Control.new()
@@ -223,38 +222,6 @@ static func _phone(v: Control) -> Control:
 	holder.add_child(screen)
 	holder.add_child(_tex_rect(Tex.phone_frame(), Vector2.ZERO, Vector2(220, 400)))
 	return screen
-
-const GENRE_T := {"comedy": "หนังตลก 😂", "horror": "หนังผี 👻", "romance": "หนังรัก 💕"}
-
-static func phone_movie(parent: Control, genre: String, secs: float = 4.0) -> void:
-	var tree := parent.get_tree()
-	var o := _overlay(parent, 0.6)
-	var root: Control = o[0]
-	var v: Control = o[1]
-	var screen := _phone(v)
-	var mv := _tex_rect(Tex.movie_frame(genre, 0), Vector2(0, 110), Vector2(190, 101))
-	screen.add_child(mv)
-	var t := UI.label(GENRE_T.get(genre, "หนัง"), 16, Color.WHITE, true)
-	t.position = Vector2(10, 10)
-	screen.add_child(t)
-	var bar := ColorRect.new()
-	bar.color = Color("e0453a")
-	bar.position = Vector2(10, 230)
-	bar.size = Vector2(0, 4)
-	screen.add_child(bar)
-	var cap := _caption(v, "📱 ดูหนังในมือถือ")
-	var n := int(secs / 0.18)
-	var reacts := {"comedy": ["555", "😂", "ฮาาา"], "horror": ["😱", "กรี๊ด!", "😨"], "romance": ["🥹", "💕", "อุ๊ย~"]}
-	for i in n:
-		mv.texture = Tex.movie_frame(genre, i)
-		bar.size.x = 170.0 * (i + 1) / n
-		if i % 8 == 5:
-			_pop_text(screen, reacts.get(genre, ["!"])[(i / 8) % 3], Vector2(60, 260), 24, Color.WHITE)
-		await tree.create_timer(0.18).timeout
-	cap.text = "จบแล้ว~ สนุกดี ✨"
-	await tree.create_timer(0.6).timeout
-	await _close(root)
-
 
 ## มินิเกมในมือถือ: ดาวตกลงมา กด Space / Enter / คลิก ตอนดาวอยู่ในแถบทอง — คืนคะแนน (0–6)
 static func phone_game(parent: Control) -> int:

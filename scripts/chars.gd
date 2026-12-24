@@ -163,6 +163,7 @@ static func draw(l: Dictionary, dir: String, f: int, expr: String = "normal") ->
 		"band": _band(img, dir)
 		"sun": _sun_hat(img, dir)
 		"helmet": _knight_helmet(img, dir)
+		"veil": _veil(img, dir)
 	if o.get("helmet", false):   # หมวกกันน็อกไรเดอร์ (ชุดไรเดอร์)
 		_helmet(img, dir)
 	img = Px.outline(img, OUTL)
@@ -223,6 +224,10 @@ static func _outfit_colors(outfit: String, bottom: String) -> Dictionary:
 			return {"top": Color("4fc3a1"), "top_sh": Color("35a083"), "trim": Color("fbfbf7"), "sleeve": "short", "print": true,
 				"bottom": "shorts", "low": Color("2c3247"), "low_sh": Color("1b1f2e"), "legs": "skin",
 				"shoe": Color("6fb3ea"), "shoe_sh": Color("f6f7fa")}
+		"mystic":   # แม่หมอไพ่ทาโรต์: ชุดม่วงขลิบทอง
+			return {"top": Color("6a3fa0"), "top_sh": Color("4c2b7a"), "trim": Color("e8b84a"), "sleeve": "long", "dots": true,
+				"bottom": "skirt", "low": Color("4c2b7a"), "low_sh": Color("36205a"), "legs": "skin",
+				"shoe": Color("e8b84a"), "shoe_sh": Color("b98a2c")}
 		"dress":
 			return {"top": Color("f3a6c0"), "top_sh": Color("d9849f"), "trim": Color("fff0f5"), "sleeve": "short",
 				"bottom": "skirt", "low": Color("f3a6c0"), "low_sh": Color("d9849f"), "legs": "skin",
@@ -494,6 +499,29 @@ static func _sun_hat(img: Image, dir: String) -> void:
 	Px.r(img, 7, 6, 10, 1, Color("e46a5a"))   # ริบบิ้น
 
 
+## ผ้าคลุมผมแม่หมอ: ผ้าม่วง ขอบทอง อัญมณีกลางหน้าผาก
+static func _veil(img: Image, dir: String) -> void:
+	var c := Color("7a4ab8")
+	var g := Color("f0c65a")
+	for y in range(1, 9):
+		for x in range(3, 21):
+			var nx := (x + 0.5 - 12.0) / 8.2
+			var ny := (y + 0.5 - 8.6) / 7.6
+			if nx * nx + ny * ny <= 1.0:
+				Px.p(img, x, y, c if (x + y) % 5 else c.lightened(0.22))
+	if dir == "side":
+		Px.r(img, 4, 8, 4, 14, c)
+		Px.r(img, 8, 7, 11, 1, g)
+	elif dir == "up":
+		Px.r(img, 4, 8, 16, 14, c)
+		Px.r(img, 4, 21, 16, 1, g)
+	else:
+		Px.r(img, 3, 8, 3, 13, c); Px.r(img, 18, 8, 3, 13, c)
+		Px.r(img, 3, 20, 3, 1, g); Px.r(img, 18, 20, 3, 1, g)
+		Px.r(img, 5, 7, 14, 1, g)
+		Px.r(img, 11, 7, 2, 2, Color("ff6b9a"))
+
+
 static func _stetho(img: Image, dir: String) -> void:
 	var g := Color("4a5160")
 	if dir == "side":
@@ -698,6 +726,9 @@ static func elder() -> Dictionary:   # ยายในชุมชน
 
 static func patient() -> Dictionary:   # ตาผู้ป่วยหน้าโรงพยาบาล
 	return {"hair": "short", "hair_c": 6, "skin": 3, "eyes": 1, "outfit": "patient", "bottom": "pants", "hat": "none"}
+
+static func teller() -> Dictionary:   # แม่หมอไพ่ทาโรต์ในตลาดกังไนท์
+	return {"hair": "long", "hair_c": 3, "skin": 1, "eyes": 6, "outfit": "mystic", "bottom": "skirt", "hat": "veil"}
 
 static func rider() -> Dictionary:
 	return {"hair": "short", "hair_c": 0, "skin": 3, "eyes": 1, "outfit": "rider", "bottom": "pants"}
