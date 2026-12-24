@@ -1,10 +1,10 @@
 extends Node
 ## สถานะเกม: วันที่ เควสวันนี้ ชุด/หน้าตาตัวละคร เวลาในเกม พลังใจ — เซฟใน user://save.json (เว็บ = localStorage)
+## ล็อกอินแล้ว = ไฟล์แยกของแต่ละคน (Acc.path) และส่งขึ้น Google Sheet
 
 signal changed
 signal toast(msg: String)
 
-const SAVE := "user://save.json"
 
 ## สถานที่ 3 แห่งที่ออกไปได้จากประตูหอ
 const PLACES := {
@@ -102,15 +102,30 @@ func say(msg: String) -> void:
 
 
 # ---------- บันทึก ----------
+func save_path() -> String:
+	return Acc.path("save.json")
+
 func save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"day": day, "look": look, "mood": mood, "grill_best": grill_best, "log": diary.slice(-14)}))
+		f.close()
+		Acc.on_local_save()
+
+## โหลดเซฟของผู้ใช้ที่ล็อกอินอยู่ใหม่ (ตอนล็อกอิน / ออกจากระบบ)
+func reload() -> void:
+	day = 1
+	mood = 60
+	grill_best = 0
+	diary = []
+	look = Chars.default_look()
+	_load()
+	start_day(false)
 
 func _load() -> void:
-	if not FileAccess.file_exists(SAVE):
+	if not FileAccess.file_exists(save_path()):
 		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
 	if typeof(d) != TYPE_DICTIONARY:
 		return
 	day = int(d.get("day", 1))
@@ -123,7 +138,7 @@ func _load() -> void:
 			look[k] = (int(l[k]) if typeof(l[k]) == TYPE_FLOAT else l[k])
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE)
+	return FileAccess.file_exists(save_path())
 
 func reset_all() -> void:
 	day = 1
@@ -133,8 +148,9 @@ func reset_all() -> void:
 	look = Chars.default_look()
 	Prof.reset()
 	start_day(false)
-	if FileAccess.file_exists(SAVE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	if FileAccess.file_exists(save_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))
+	Acc.on_local_save()
 
 func goto(screen: String, args: Dictionary = {}) -> void:
 	main.go(screen, args)

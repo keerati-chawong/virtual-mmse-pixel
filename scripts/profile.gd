@@ -1,6 +1,6 @@
 extends Node
 ## โปรไฟล์ผู้เล่น (autoload "Prof"): เหรียญ 🪙 · ร้านเสื้อผ้า · Achievement · สถิติสะสม
-## เก็บใน user://profile.json (เว็บ = localStorage ของเบราว์เซอร์)
+## เก็บใน user://profile.json (เว็บ = localStorage ของเบราว์เซอร์) · ล็อกอินแล้ว = ไฟล์แยกของแต่ละคน (Acc.path)
 ##
 ## ▸ เพิ่ม/แก้ราคาของในร้าน → แก้ PRICES
 ## ▸ เพิ่ม/แก้ Achievement → แก้ ACH (รูปวาดเอง: วาง PNG ไว้ที่ res://assets/achievements/<id>.png)
@@ -9,7 +9,6 @@ extends Node
 signal unlocked(a: Dictionary)
 signal coins_changed
 
-const SAVE := "user://profile.json"
 const ACH_IMG_DIR := "res://assets/achievements/"
 
 ## ราคาของในตู้เสื้อผ้า — คีย์ "<ช่อง>:<id>" · ไม่อยู่ในรายการ = ฟรี · -1 = ได้จาก Achievement เท่านั้น
@@ -56,22 +55,28 @@ func _ready() -> void:
 
 func reload() -> void:
 	data = {"coins": COIN_RULES.start, "owned": {}, "ach": {}, "stats": {}}
-	if FileAccess.file_exists(SAVE):
-		var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if FileAccess.file_exists(save_path()):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(save_path()))
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in data:
-				if d.has(k) and typeof(d[k]) == typeof(data[k]):
+				# ตัวเลขจาก JSON เป็น float เสมอ → coins ต้องเทียบแยก ไม่งั้นเหรียญหายทุกครั้งที่เปิดเกมใหม่
+				if d.has(k) and (typeof(d[k]) == typeof(data[k]) or (k == "coins" and typeof(d[k]) == TYPE_FLOAT)):
 					data[k] = d[k]
 	data.coins = int(data.coins)
 
+func save_path() -> String:
+	return Acc.path("profile.json")
+
 func save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(save_path(), FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data))
+		f.close()
+		Acc.on_local_save()
 
 func reset() -> void:
-	if FileAccess.file_exists(SAVE):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	if FileAccess.file_exists(save_path()):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path()))
 	reload()
 	coins_changed.emit()
 

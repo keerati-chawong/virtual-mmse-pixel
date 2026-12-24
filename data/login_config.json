@@ -1,0 +1,11 @@
+{
+  "script_url": "",
+  "allow_guest": true,
+  "pin_min": 4,
+  "pin_max": 6,
+  "extra_fields": [],
+  "extra_fields_example": [
+    {"key": "student_id", "label": "รหัสนักศึกษา", "placeholder": "เช่น 663010000-1", "required": false},
+    {"key": "year", "label": "ชั้นปี", "options": ["ปี 1", "ปี 2", "ปี 3", "ปี 4", "อาจารย์", "อื่น ๆ"], "required": true}
+  ]
+}

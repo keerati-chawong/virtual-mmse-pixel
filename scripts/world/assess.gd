@@ -873,6 +873,8 @@ func _result(interp: Dictionary) -> void:
 	var earned := Prof.on_run_end(result_info)
 	G.add_mood(6 if stars >= 2 else 0)
 	G.flags["mmse"] = {"case": M.scn().name, "given": tot.given, "truth": tot.truth, "stars": stars, "coins": earned}
+	Acc.log_result({"place": G.place, "difficulty": M.diff, "mode": "full" if full else "practice", "case": M.scn().name,
+		"score_given": tot.given, "score_truth": tot.truth, "score_max": M.max_score(), "stars": stars, "miss": miss, "coins": earned})
 
 	var v := UI.vbox(10)
 	var top := UI.hbox(18)
