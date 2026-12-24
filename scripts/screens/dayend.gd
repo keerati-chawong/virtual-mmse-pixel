@@ -29,7 +29,7 @@ func _ready() -> void:
 	cc.add_child(p)
 	var v := UI.vbox(12)
 	p.add_child(v)
-	v.add_child(UI.title("🌙 จบวันที่ %d (วัน%s)" % [G.day, G.weekday()], 30, UI.GOLD))
+	v.add_child(UI.heading("🌙 จบวันที่ %d (วัน%s)" % [G.day, G.weekday()], 30))
 	var h := UI.hbox(18)
 	v.add_child(h)
 	h.add_child(UI.pix(Chars.frame(G.cur_look(), "down", 0), 4.0))

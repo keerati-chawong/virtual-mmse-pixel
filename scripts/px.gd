@@ -133,10 +133,17 @@ static func ui_frame(kind: String) -> ImageTexture:
 				r(img, 1, 1, 10, 1, Color("fff4c7"))
 				r(img, 1, 10, 10, 1, Color("d9a93b"))
 			"choice":
-				r(img, 0, 0, 12, 12, Color(1, 1, 1, 0.0))
+				r(img, 0, 0, 12, 12, Color("a9c8e2"))
+				r(img, 1, 1, 10, 10, Color("eef6fd"))
+				r(img, 1, 10, 10, 1, Color("cfe0ef"))
+				for q in [[0, 0], [11, 0], [0, 11], [11, 11]]:
+					p(img, q[0], q[1], Color(0, 0, 0, 0))
 			"choice_hover":
-				r(img, 0, 0, 12, 12, Color("dcefff"))
-				r(img, 0, 0, 12, 1, Color("3f86d6")); r(img, 0, 11, 12, 1, Color("3f86d6"))
+				r(img, 0, 0, 12, 12, Color("2f6fb8"))
+				r(img, 1, 1, 10, 10, Color("fff0b8"))
+				r(img, 1, 10, 10, 1, Color("f0cf6a"))
+				for q in [[0, 0], [11, 0], [0, 11], [11, 11]]:
+					p(img, q[0], q[1], Color(0, 0, 0, 0))
 			_:  # panel
 				r(img, 0, 0, 12, 12, o)
 				r(img, 1, 1, 10, 10, Color("f4f8fb"))

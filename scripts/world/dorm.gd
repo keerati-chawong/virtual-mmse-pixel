@@ -347,6 +347,7 @@ func _pick_destination() -> String:
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UI.modal(back)
 	add_child(back)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -355,7 +356,7 @@ func _pick_destination() -> String:
 	cc.add_child(p)
 	var v := UI.vbox(14)
 	p.add_child(v)
-	v.add_child(UI.title("🚪 วันนี้จะไปที่ไหน?", 28, UI.GOLD))
+	v.add_child(UI.heading("🚪 วันนี้จะไปที่ไหน?", 28))
 	var row := UI.hbox(14)
 	v.add_child(row)
 	for id in ["community", "hospital", "faculty"]:

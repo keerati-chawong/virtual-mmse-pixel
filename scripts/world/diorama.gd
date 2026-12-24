@@ -845,6 +845,7 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	UI.modal(back)
 	add_child(back)
 	var cc := CenterContainer.new()
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -855,7 +856,7 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	var v := UI.vbox(12)
 	p.add_child(v)
 	if title != "":
-		v.add_child(UI.title(title, 26, UI.GOLD))
+		v.add_child(UI.heading(title, 26))
 	v.add_child(body)
 	var row := UI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_END

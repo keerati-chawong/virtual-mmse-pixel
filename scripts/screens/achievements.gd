@@ -9,6 +9,7 @@ signal closed
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	UI.modal(self)
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.6)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -25,7 +26,7 @@ func _ready() -> void:
 	for a in Prof.ACH:
 		if Prof.has_ach(a.id):
 			got += 1
-	v.add_child(UI.title("🏆 Achievement  %d / %d" % [got, Prof.ACH.size()], 28, UI.GOLD))
+	v.add_child(UI.heading("🏆 Achievement  %d / %d" % [got, Prof.ACH.size()], 28))
 	v.add_child(UI.label("🪙 เหรียญตอนนี้: %d   ·   รางวัลเป็นเหรียญหรือเสื้อผ้า ใช้ซื้อของในตู้เสื้อผ้าได้" % Prof.coins(), 17, UI.INK_2, true))
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, 470)
@@ -77,20 +78,20 @@ static func card(parent: Control, a: Dictionary) -> Control:
 	var p := UI.frame("panel", 18)
 	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.offset_top = 70
+	p.offset_top = 10
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(p)
 	var h := UI.hbox(16)
 	p.add_child(h)
 	var img := UI.pix(Prof.ach_image(a.id), 1.0)
-	img.custom_minimum_size = Vector2(128, 128)
+	img.custom_minimum_size = Vector2(104, 104)
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(img)
 	var v := UI.vbox(4)
 	v.custom_minimum_size.x = 420
 	v.add_child(UI.label("🏆 ปลดล็อก Achievement!", 17, Color("a8740c"), true))
-	v.add_child(UI.title("%s %s" % [a.icon, a.t], 26, UI.GOLD))
+	v.add_child(UI.head("%s %s" % [a.icon, a.t], 25, UI.INK))
 	v.add_child(UI.wrap(UI.label(a.desc, 17, UI.INK_2)))
 	v.add_child(UI.label("รางวัล: " + Prof.reward_text(a), 18, UI.OK, true))
 	h.add_child(v)

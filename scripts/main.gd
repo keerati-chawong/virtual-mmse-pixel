@@ -26,6 +26,7 @@ var ach_q: Array = []
 var ach_card: Control
 var menu_btn: Button
 var menu_modal: Control
+var menu_ok := false          # หน้านี้กลับเมนูได้ไหม (ปุ่มซ่อนตอนมีหน้าต่างเปิด แต่ Esc ยังใช้ได้)
 const NO_MENU_BTN := ["title", "dayend", "travel"]   # หน้าที่ไม่ต้องมีปุ่มกลับเมนู
 
 
@@ -47,14 +48,15 @@ func _ready() -> void:
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(content)
-	# ปุ่มกลับหน้าเมนู (มุมขวาบน ใต้แถบเวลา) — กด Esc ก็ได้
-	menu_btn = UI.btn("🏠 กลับหน้าเมนู", _ask_menu, "", 15)
+	# ปุ่มกลับหน้าเมนู (มุมขวาบน ข้างแถบเวลา) — กด Esc ก็ได้
+	menu_btn = UI.btn("🏠", _ask_menu, "", 22)
+	menu_btn.custom_minimum_size = Vector2(54, 50)
 	menu_btn.tooltip_text = "กลับหน้าเมนู (Esc)"
 	menu_btn.focus_mode = Control.FOCUS_NONE
 	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	menu_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	menu_btn.offset_right = -16
-	menu_btn.offset_top = 156
+	menu_btn.offset_right = -220
+	menu_btn.offset_top = 14
 	menu_btn.visible = false
 	add_child(menu_btn)
 	fader = ColorRect.new()
@@ -70,7 +72,7 @@ func _ready() -> void:
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(toast_panel)
 	G.toast.connect(_toast)
-	Prof.unlocked.connect(func(a): ach_q.append(a); _next_ach())
+	Prof.unlocked.connect(func(a): ach_q.append(a))
 	var args := OS.get_cmdline_user_args()
 	if args.has("--check"):
 		for d in ["res://scripts/", "res://scripts/mmse/", "res://scripts/screens/", "res://scripts/world/", "res://tools/"]:
@@ -141,7 +143,7 @@ func _show(screen: String, args: Dictionary) -> void:
 	current = s
 	current_name = screen
 	content.add_child(s)
-	menu_btn.visible = not screen in NO_MENU_BTN
+	menu_ok = not screen in NO_MENU_BTN
 	if is_instance_valid(menu_modal):
 		_close_menu()
 
@@ -150,14 +152,14 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
 		if is_instance_valid(menu_modal):
 			_close_menu()
-		elif menu_btn.visible and fader.modulate.a < 0.05:
+		elif menu_ok and fader.modulate.a < 0.05:
 			_ask_menu()
 		get_viewport().set_input_as_handled()
 
 
 ## ถามยืนยันก่อนกลับหน้าเมนู (หยุดเกมไว้ระหว่างถาม)
 func _ask_menu() -> void:
-	if is_instance_valid(menu_modal) or not menu_btn.visible:
+	if is_instance_valid(menu_modal) or not menu_ok:
 		return
 	get_tree().paused = true
 	menu_modal = ColorRect.new()
@@ -175,7 +177,7 @@ func _ask_menu() -> void:
 	cc.add_child(p)
 	var v := UI.vbox(12)
 	p.add_child(v)
-	v.add_child(UI.title("🏠 กลับหน้าเมนู?", 26, UI.GOLD))
+	v.add_child(UI.heading("🏠 กลับหน้าเมนู?", 26))
 	v.add_child(UI.rich("ชุด หน้าตา เหรียญ และ Achievement เซฟไว้แล้ว\nแต่สิ่งที่ทำไปใน[b]วันนี้[/b]จะไม่ถูกบันทึก — กลับมาเล่นจะเริ่มเช้า[b]วันที่ %d[/b] ใหม่" % G.day, 17))
 	var row := UI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_END
@@ -195,7 +197,7 @@ func _close_menu() -> void:
 func _to_menu() -> void:
 	_close_menu()
 	G.save()
-	menu_btn.visible = false
+	menu_ok = false
 	go("title")
 
 
@@ -211,19 +213,25 @@ func blink(cb: Callable, hold: float = 0.4) -> void:
 	await tw.finished
 
 
-## การ์ด Achievement เด้งทีละใบ
+func _process(_d: float) -> void:
+	var modal := get_tree().get_node_count_in_group("modal") > 0
+	menu_btn.visible = menu_ok and not modal
+	if not modal and not ach_q.is_empty():
+		_next_ach()
+
+
+## การ์ด Achievement เด้งทีละใบ (รอให้หน้าต่างที่เปิดอยู่ปิดก่อน)
 func _next_ach() -> void:
 	if is_instance_valid(ach_card) or ach_q.is_empty():
 		return
 	ach_card = Achievements.card(self, ach_q.pop_front())
-	ach_card.tree_exited.connect(func(): _next_ach.call_deferred())
 
 
 func _toast(msg: String) -> void:
 	toast_label.text = msg
 	toast_panel.visible = true
 	toast_panel.reset_size()
-	toast_panel.position = Vector2((size.x - toast_panel.size.x) * 0.5, 92)
+	toast_panel.position = Vector2((size.x - toast_panel.size.x) * 0.5, 190 if is_instance_valid(ach_card) else 92)
 	toast_panel.modulate.a = 1.0
 	move_child(toast_panel, get_child_count() - 1)
 	S.play("blip2")

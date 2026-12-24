@@ -12,7 +12,7 @@ var face_frame: PanelContainer
 var name_tag: PanelContainer
 var name_label: Label
 var text: RichTextLabel
-var choices: VBoxContainer
+var choices: GridContainer
 var arrow: Label
 var _typing := false
 var _tw: Tween
@@ -52,7 +52,9 @@ func _ready() -> void:
 	text = UI.rich("", 26, UI.DIALOG_TEXT)
 	text.custom_minimum_size = Vector2(600, 84)
 	v.add_child(text)
-	choices = UI.vbox(2)
+	choices = GridContainer.new()
+	choices.add_theme_constant_override("h_separation", 10)
+	choices.add_theme_constant_override("v_separation", 8)
 	v.add_child(choices)
 	arrow = UI.label("▼", 16, UI.BRAND, true)
 	arrow.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -75,6 +77,7 @@ func _layout() -> void:
 	var w := minf(area.x - 40, 1180)
 	box.custom_minimum_size.x = w
 	# ล็อกความกว้างข้อความไว้ กันตัดบรรทัดแคบ ๆ จนกล่องสูงเกินจอ
+	text.custom_minimum_size.y = 40 if _waiting_choice else 84
 	text.custom_minimum_size.x = maxf(240.0, w - (200.0 if face_frame.visible else 50.0))
 	choices.custom_minimum_size.x = text.custom_minimum_size.x
 	box.reset_size()
@@ -135,8 +138,13 @@ func choose(who: String, msg: String, options: Array, look: Dictionary = {}, exp
 	_waiting_choice = true
 	UI.clear(choices)
 	_show(who, msg, look, expr)
+	# ตัวเลือกสั้น ๆ หลายข้อ → เรียง 2 คอลัมน์ กล่องจะได้ไม่บังฉาก
+	var short := options.size() >= 3 and options.all(func(o): return str(o).length() <= 34)
+	choices.columns = 2 if short else 1
 	for i in options.size():
-		var b := UI.btn("%d. %s" % [i + 1, M.polite(str(options[i]))], func(): _picked.emit(i), "opt", 23)
+		var b := UI.btn("%d. %s" % [i + 1, M.polite(str(options[i]))], func(): _picked.emit(i), "opt", 22)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.size_flags_vertical = Control.SIZE_FILL
 		choices.add_child(b)
 	_layout.call_deferred()
 	var r: int = await _picked

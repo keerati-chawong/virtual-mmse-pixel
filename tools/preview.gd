@@ -31,6 +31,15 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 		await shot(dir, "gallery_" + place)
 		get_tree().quit()
 		return
+	if scene == "travel":   # ฉากเดินทาง: -- --preview <dir> travel hospital,night
+		var q := place.split(",")
+		main._show("travel", {"to": q[0], "tod": q[1] if q.size() > 1 else "day"})
+		await get_tree().create_timer(1.2).timeout
+		await shot(dir, "travel_%s_1" % q[0])
+		await get_tree().create_timer(2.6).timeout
+		await shot(dir, "travel_%s_2" % q[0])
+		get_tree().quit()
+		return
 	G.goto(scene, args)
 	await get_tree().create_timer(2.2).timeout
 	await _close_all()

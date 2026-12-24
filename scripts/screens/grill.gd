@@ -71,7 +71,7 @@ func _ready() -> void:
 		h.add_child(UI.pix(Chars.portrait(looks[i], "happy"), 1.6))
 		var v := UI.vbox(0)
 		v.add_child(UI.label(NAMES[i], 15, UI.INK_2, true))
-		var sl := UI.title("0", 26, Color.WHITE, UI.INK)
+		var sl := UI.head("0", 26, UI.INK)
 		v.add_child(sl)
 		h.add_child(v)
 		score_labels.append([i, sl])
@@ -327,7 +327,7 @@ func _finish() -> void:
 	cc.add_child(p)
 	var pv := UI.vbox(14)
 	p.add_child(pv)
-	pv.add_child(UI.title("🔥 ผลการแข่งย่างหมูกะทะ", 28, UI.GOLD))
+	pv.add_child(UI.heading("🔥 ผลการแข่งย่างหมูกะทะ", 28))
 	pv.add_child(v)
 	var row2 := UI.hbox(10)
 	row2.alignment = BoxContainer.ALIGNMENT_END

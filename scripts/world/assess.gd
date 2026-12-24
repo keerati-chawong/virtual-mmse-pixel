@@ -864,7 +864,7 @@ func _result(interp: Dictionary) -> void:
 
 	var v := UI.vbox(10)
 	var top := UI.hbox(18)
-	top.add_child(UI.title("⭐".repeat(stars) + "☆".repeat(3 - stars), 40, UI.GOLD))
+	top.add_child(UI.head("⭐".repeat(stars) + "☆".repeat(3 - stars), 40, UI.GOLD))
 	var tv := UI.vbox(2)
 	tv.add_child(UI.head("คะแนนที่คุณบันทึก %d / %d · คะแนนที่ควรได้ %d" % [tot.given, M.max_score(), tot.truth], 21))
 	tv.add_child(UI.label("บันทึกตรง %d จาก %d จุด · ได้เหรียญ 🪙 +%d" % [tot.match, tot.rows, earned], 17, UI.INK_2, true))
