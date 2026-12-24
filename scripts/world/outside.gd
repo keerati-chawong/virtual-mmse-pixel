@@ -47,12 +47,9 @@ func build() -> void:
 	hudc = Hud.new()
 	hud.add_child(hudc)
 	skip_btn = UI.btn("⏭  ข้ามช่วงทำงาน → ตอนเย็น", _skip_work, "warn", 18)
-	skip_btn.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	skip_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	skip_btn.offset_right = -18
-	skip_btn.offset_bottom = -18
 	hud.add_child(skip_btn)
+	_place_skip()
+	Touch.changed.connect(_place_skip)
 	skip_btn.visible = phase == "work"
 	_refresh()
 
@@ -60,6 +57,16 @@ func build() -> void:
 func _trees(xs: Array, z: float, kind: int = 0) -> void:
 	for x in xs:
 		_tree(Tex.tree(kind + int(x) % 2), Vector3(x, 0, z))
+
+## มุมขวาล่าง — แต่บนจอสัมผัสมุมนั้นเป็นปุ่ม "ใช้" จึงย้ายมากลางล่าง
+func _place_skip() -> void:
+	skip_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM if Touch.active else Control.PRESET_BOTTOM_RIGHT)
+	skip_btn.grow_horizontal = Control.GROW_DIRECTION_BOTH if Touch.active else Control.GROW_DIRECTION_BEGIN
+	skip_btn.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	skip_btn.offset_left = 0 if Touch.active else -18
+	skip_btn.offset_right = 0 if Touch.active else -18
+	skip_btn.offset_top = -18
+	skip_btn.offset_bottom = -18
 
 ## โคมไฟริมทางเท้า (ตอนเย็นเปิดไฟ)
 func _lamps(xs: Array, z: float) -> void:

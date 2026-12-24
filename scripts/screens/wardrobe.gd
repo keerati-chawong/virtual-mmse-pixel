@@ -45,8 +45,7 @@ func _ready() -> void:
 	back.color = Color(0.08, 0.1, 0.2, 0.6)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	add_child(cc)
 	var p := UI.frame("panel", 20)
 	cc.add_child(p)
@@ -102,7 +101,7 @@ func _ready() -> void:
 	# แท็บ 1: ชุด + ของแต่งตัว (เลื่อนขึ้นลงได้ถ้ายาวเกินจอ)
 	clothes_scroll = ScrollContainer.new()
 	clothes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	clothes_scroll.custom_minimum_size.y = 530
+	clothes_scroll.custom_minimum_size.y = Touch.list_h(530, 165)
 	right.add_child(clothes_scroll)
 	tab_clothes = UI.vbox(5)
 	tab_clothes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
