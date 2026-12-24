@@ -21,8 +21,7 @@ func _ready() -> void:
 	stars.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(stars)
 
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	add_child(cc)
 	var p := UI.frame("panel", 26)
 	p.custom_minimum_size.x = 640

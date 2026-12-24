@@ -72,17 +72,16 @@ func _ready() -> void:
 	hint.offset_left = 18
 	hint.offset_top = -34
 	add_child(hint)
-	set_process(true)
 	G.changed.connect(refresh)
 	Prof.coins_changed.connect(refresh)
 	refresh()
 
 
 
-## คำใบ้ปุ่มโชว์เฉพาะตอนเดินได้ (ไม่โผล่หลังกล่องบทสนทนา)
+## คำใบ้ปุ่มโชว์เฉพาะตอนเดินได้ (ไม่โผล่หลังกล่องบทสนทนา) · จอสัมผัสใช้มุมนี้เป็นจอย จึงไม่โชว์
 func _process(_d: float) -> void:
 	var cur = G.main.current if G.main else null
-	hint.visible = cur == null or not cur.has_method("can_move") or cur.can_move()
+	hint.visible = not Touch.active and (cur == null or not cur.has_method("can_move") or cur.can_move())
 
 
 func refresh() -> void:

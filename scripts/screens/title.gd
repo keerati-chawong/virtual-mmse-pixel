@@ -2,6 +2,12 @@ extends Control
 ## หน้าแรก: ชื่อเกม + ตัวละคร 3 คน (เรา เอย น้ำหนาว) ยืนหน้าคณะ (scripts/world/backdrop.gd) + เริ่มเล่น
 
 var stage: Backdrop
+var foot: Label
+var logo: Control
+var t1: Label
+var t2: Label
+var badge: Control
+var small_btns: HBoxContainer
 
 
 func _ready() -> void:
@@ -17,16 +23,16 @@ func _ready() -> void:
 	v.offset_top = 14
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	add_child(v)
-	var logo := UI.pix(Px.logo_pixel(40), 2.0)
+	logo = UI.pix(Px.logo_pixel(40), 2.0)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(logo)
-	var t1 := UI.title("Virtual MMSE", 64, Color.WHITE, UI.BRAND)
+	t1 = UI.title("Virtual MMSE", 64, Color.WHITE, UI.BRAND)
 	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t1)
-	var t2 := UI.title("วันหนึ่งของนักศึกษาพยาบาล", 34, UI.GOLD, UI.INK)
+	t2 = UI.title("วันหนึ่งของนักศึกษาพยาบาล", 34, UI.GOLD, UI.INK)
 	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t2)
-	var badge := UI.chip("DEMO 2.5D · คณะพยาบาลศาสตร์ มหาวิทยาลัยขอนแก่น", UI.BRAND_SOFT, UI.BRAND, 15)
+	badge = UI.chip("DEMO 2.5D · คณะพยาบาลศาสตร์ มหาวิทยาลัยขอนแก่น", UI.BRAND_SOFT, UI.BRAND, 15)
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(badge)
 
@@ -54,11 +60,33 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		row.add_child(UI.btn("เล่นเดโมเวอร์ชันเก่า", func(): OS.shell_open("legacy/index.html"), "", 14))
 	menu.add_child(row)
-	var foot := UI.label("WASD เดิน · คลิกเมาส์ที่สิ่งของ · E ใช้งาน", 14, Color.WHITE, true)
+	small_btns = row
+	foot = UI.label("", 14, Color.WHITE, true)
+	_set_foot()
+	Touch.changed.connect(_set_foot)
+	resized.connect(_layout)
+	_layout()
 	foot.add_theme_constant_override("outline_size", 4)
 	foot.add_theme_color_override("font_outline_color", UI.INK)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(foot)
+
+
+## จอเตี้ย (โทรศัพท์): ซ่อนโลโก้/ป้าย ย่อชื่อเกม ขยายปุ่มเล็กให้กดง่าย
+func _layout() -> void:
+	var sm := Touch.short()
+	logo.visible = not sm
+	badge.visible = not sm
+	t1.add_theme_font_size_override("font_size", 50 if sm else 64)
+	t2.add_theme_font_size_override("font_size", 28 if sm else 34)
+	for b in small_btns.get_children():
+		b.add_theme_font_size_override("font_size", 18 if sm else 14)
+
+
+func _set_foot() -> void:
+	foot.text = Touch.t("WASD เดิน · คลิกเมาส์ที่สิ่งของ · E ใช้งาน", "ลากจอยซ้ายล่าง = เดิน · แตะพื้นหรือสิ่งของ = เดินไป · ปุ่ม “ใช้” ขวาล่าง = ใช้ของใกล้ตัว")
+	if Touch.needs_home_screen_tip():
+		foot.text += "\niPhone เล่นเต็มจอ: กดปุ่มแชร์ใน Safari แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”"
 
 
 func _start() -> void:

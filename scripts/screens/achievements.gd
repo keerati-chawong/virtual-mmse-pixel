@@ -14,8 +14,7 @@ func _ready() -> void:
 	back.color = Color(0.08, 0.1, 0.2, 0.6)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 1020
@@ -29,7 +28,7 @@ func _ready() -> void:
 	v.add_child(UI.heading("🏆 Achievement  %d / %d" % [got, Prof.ACH.size()], 28))
 	v.add_child(UI.label("🪙 เหรียญตอนนี้: %d   ·   รางวัลเป็นเหรียญหรือเสื้อผ้า ใช้ซื้อของในตู้เสื้อผ้าได้" % Prof.coins(), 17, UI.INK_2, true))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 470)
+	scroll.custom_minimum_size = Vector2(0, Touch.list_h(470, 215))
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	v.add_child(scroll)
 	var grid := GridContainer.new()

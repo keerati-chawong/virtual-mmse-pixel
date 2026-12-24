@@ -83,7 +83,7 @@ func _ready() -> void:
 			timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tp.add_child(timer_label)
 			top.add_child(tp)
-	help = UI.label("กด  Space  หรือ  คลิก  ตอนเข็มอยู่ในโซนเขียว   ·   โซนทอง = สุกกำลังดี ✨   ·   ปล่อยเลยโซน = ไหม้!", 16, Color.WHITE, true)
+	help = UI.label(Touch.t("กด  Space  หรือ  คลิก", "แตะจอตรงไหนก็ได้") + "  ตอนเข็มอยู่ในโซนเขียว   ·   โซนทอง = สุกกำลังดี ✨   ·   ปล่อยเลยโซน = ไหม้!", 16, Color.WHITE, true)
 	help.add_theme_constant_override("outline_size", 5)
 	help.add_theme_color_override("font_outline_color", Color("2b1a10"))
 	help.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -102,7 +102,7 @@ func _ready() -> void:
 
 func _intro() -> void:
 	await dlg.say("เอย", "ร้านนี้หมูนุ่มมาก! มาแข่งกัน ใครได้กินเยอะสุดชนะ 🐷🔥", looks[1], "happy")
-	await dlg.say("น้ำหนาว", "กติกาง่าย ๆ: ดูเข็มที่หมุนรอบเตา พอเข็มเข้า[b]โซนเขียว[/b]ก็กด [b]Space[/b] (หรือคลิก) — กดครั้งแรกพลิก กดครั้งที่สองกิน!", looks[2])
+	await dlg.say("น้ำหนาว", "กติกาง่าย ๆ: ดูเข็มที่หมุนรอบเตา พอเข็มเข้า[b]โซนเขียว[/b]ก็%s — ครั้งแรกพลิก ครั้งที่สองกิน!" % Touch.t("กด [b]Space[/b] (หรือคลิก)", "[b]แตะจอ[/b]"), looks[2])
 	await dlg.say("เอย", "โดน[b]โซนทอง[/b]ได้คะแนนเยอะสุด แต่ถ้าปล่อยเข็มเลยโซนไป หมูไหม้นะ 😆", looks[1])
 	await dlg.say("ฉัน", "ไม่แพ้หรอก! 😤", looks[0], "happy")
 	dlg.close()
@@ -319,8 +319,7 @@ func _finish() -> void:
 	back.color = Color(0.08, 0.06, 0.04, 0.5)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	back.add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 620

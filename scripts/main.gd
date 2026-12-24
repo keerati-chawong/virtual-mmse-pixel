@@ -27,6 +27,9 @@ var ach_card: Control
 var menu_btn: Button
 var menu_modal: Control
 var menu_ok := false          # หน้านี้กลับเมนูได้ไหม (ปุ่มซ่อนตอนมีหน้าต่างเปิด แต่ Esc ยังใช้ได้)
+var pad: TouchPad
+var _fs_t := 0.0
+var fs_btn: Button             # ปุ่มเต็มจอ (เฉพาะจอสัมผัสบนเว็บ)
 const NO_MENU_BTN := ["title", "dayend", "travel"]   # หน้าที่ไม่ต้องมีปุ่มกลับเมนู
 
 
@@ -48,6 +51,8 @@ func _ready() -> void:
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(content)
+	pad = TouchPad.new()
+	add_child(pad)   # จอย + ปุ่ม "ใช้" (เห็นเฉพาะจอสัมผัส) — อยู่ใต้หน้าต่าง/ฉากดำทั้งหมด
 	# ปุ่มกลับหน้าเมนู (มุมขวาบน ข้างแถบเวลา) — กด Esc ก็ได้
 	menu_btn = UI.btn("🏠", _ask_menu, "", 22)
 	menu_btn.custom_minimum_size = Vector2(54, 50)
@@ -55,10 +60,16 @@ func _ready() -> void:
 	menu_btn.focus_mode = Control.FOCUS_NONE
 	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	menu_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	menu_btn.offset_right = -220
-	menu_btn.offset_top = 14
 	menu_btn.visible = false
 	add_child(menu_btn)
+	fs_btn = UI.btn("เต็มจอ", Touch.fullscreen, "", 15)
+	fs_btn.icon = Px.cached("fs_icon", _fs_icon)
+	fs_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	fs_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	add_child(fs_btn)
+	_place_top_btns()
+	Touch.changed.connect(_place_top_btns)
+	get_window().size_changed.connect(_place_top_btns)
 	fader = ColorRect.new()
 	fader.color = Color("10121c")
 	fader.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -99,6 +110,11 @@ func _ready() -> void:
 		var kt = load("res://tools/keytest.gd").new()
 		add_child(kt)
 		kt.run.call_deferred(self)
+		return
+	if args.has("--touchtest"):
+		var tt = load("res://tools/touchtest.gd").new()
+		add_child(tt)
+		tt.run.call_deferred(self, args[args.find("--touchtest") + 1])
 		return
 	if args.has("--shots"):
 		_show("title", {})
@@ -144,8 +160,49 @@ func _show(screen: String, args: Dictionary) -> void:
 	current_name = screen
 	content.add_child(s)
 	menu_ok = not screen in NO_MENU_BTN
+	menu_btn.visible = menu_ok
+	_place_top_btns()
 	if is_instance_valid(menu_modal):
 		_close_menu()
+
+
+## มีหน้าต่างเปิดอยู่ (กลุ่ม modal หรือเต็มจอบนโทรศัพท์) → ซ่อนปุ่มแถวบน และเก็บการ์ด Achievement ไว้ก่อน
+func _process(d: float) -> void:
+	_fs_t += d
+	if _fs_t > 1.0 and Touch.active:   # เข้า/ออกเต็มจอด้วยปุ่มของเครื่องได้ จึงเช็คซ้ำ
+		_fs_t = 0.0
+		fs_btn.visible = Touch.can_fullscreen()
+	var modal := get_tree().get_node_count_in_group("modal") > 0
+	if not modal and not ach_q.is_empty():
+		_next_ach()
+	var hide_top := modal or (Touch.short() and pad.covered())
+	menu_btn.modulate.a = 0.0 if hide_top else 1.0
+	menu_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE if hide_top else Control.MOUSE_FILTER_STOP
+	fs_btn.modulate.a = menu_btn.modulate.a
+	fs_btn.mouse_filter = menu_btn.mouse_filter
+
+
+## ปุ่มกลับเมนูอยู่แถวบนสุดข้างแถบเวลา ไม่ทับป้ายในฉากและกล่องบทสนทนา
+## ปุ่มเต็มจออยู่ซ้ายของปุ่มกลับเมนู (หน้าที่ไม่มีปุ่มเมนู = มุมขวาบน)
+func _place_top_btns() -> void:
+	var has_hud := current != null and current.get("hudc") != null
+	menu_btn.offset_top = 14.0
+	menu_btn.offset_right = -222.0 if has_hud else -16.0
+	menu_btn.offset_left = menu_btn.offset_right
+	fs_btn.visible = Touch.can_fullscreen()
+	fs_btn.offset_right = menu_btn.offset_right - 8 - menu_btn.get_combined_minimum_size().x if menu_btn.visible else -16.0
+	fs_btn.offset_left = fs_btn.offset_right
+	fs_btn.offset_top = menu_btn.offset_top if menu_btn.visible else 14.0
+
+
+func _fs_icon() -> Image:
+	var img := Px.blank(10, 10)
+	for c in [[0, 0, 1, 1], [9, 0, -1, 1], [0, 9, 1, -1], [9, 9, -1, -1]]:
+		for i in 4:
+			Px.p(img, c[0] + c[2] * i, c[1], UI.INK)
+			Px.p(img, c[0], c[1] + c[3] * i, UI.INK)
+	img.resize(20, 20, Image.INTERPOLATE_NEAREST)
+	return img
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
@@ -169,8 +226,7 @@ func _ask_menu() -> void:
 	menu_modal.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(menu_modal)
 	move_child(menu_modal, fader.get_index())
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	menu_modal.add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 560
@@ -211,13 +267,6 @@ func blink(cb: Callable, hold: float = 0.4) -> void:
 	tw.tween_property(fader, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(func(): fader.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	await tw.finished
-
-
-func _process(_d: float) -> void:
-	var modal := get_tree().get_node_count_in_group("modal") > 0
-	menu_btn.visible = menu_ok and not modal
-	if not modal and not ach_q.is_empty():
-		_next_ach()
 
 
 ## การ์ด Achievement เด้งทีละใบ (รอให้หน้าต่างที่เปิดอยู่ปิดก่อน)

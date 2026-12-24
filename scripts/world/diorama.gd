@@ -629,11 +629,9 @@ func _build_tags() -> void:
 func can_move() -> bool:
 	return busy <= 0 and not dlg.visible and player != null and is_visible_in_tree()
 
-func _mouse_vp() -> Vector2:
-	return container.get_local_mouse_position() / SHRINK
-
-func _ray(mask: int) -> Dictionary:
-	var mp := _mouse_vp()
+## at = จุดบนจอ (หน่วย UI)
+func _ray(mask: int, at: Vector2) -> Dictionary:
+	var mp := at / SHRINK
 	var from := cam.project_ray_origin(mp)
 	var to := from + cam.project_ray_normal(mp) * 60.0
 	var q := PhysicsRayQueryParameters3D.create(from, to, mask)
@@ -644,22 +642,48 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not can_move():
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		var hit := _ray(1 << (PICK_LAYER - 1))
-		if hit and hit.collider.has_meta("id"):
-			_go_item(hit.collider.get_meta("id"))
-			get_viewport().set_input_as_handled()
-			return
-		var fl := _ray(1 << (FLOOR_LAYER - 1))
-		if fl:
-			_pending = ""
-			player.walk_to(fl.position)
-			_click_fx(fl.position)
+		tap_at(e.position)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER] \
 			and Time.get_ticks_msec() - dlg.closed_ms > 350:
 		if near_id != "":
-			_use(near_id)
+			use_near()
 			get_viewport().set_input_as_handled()
+
+
+## คลิก/แตะที่จุดบนจอ: โดนสิ่งของ = เดินไปใช้ · โดนพื้น = เดินไป
+func tap_at(at: Vector2) -> void:
+	if Time.get_ticks_msec() - dlg.closed_ms < 250:   # แตะข้ามบทพูดรัว ๆ แล้วเลยมาโดนฉาก
+		return
+	var id := _item_at(at)
+	if id != "":
+		_go_item(id)
+		return
+	var fl := _ray(1 << (FLOOR_LAYER - 1), at)
+	if fl:
+		_pending = ""
+		player.walk_to(fl.position)
+		_click_fx(fl.position)
+
+
+## นิ้วใหญ่กว่าเมาส์ → ถ้าแตะไม่โดนตรง ๆ ให้หาของรอบ ๆ จุดที่แตะด้วย
+func _item_at(at: Vector2) -> String:
+	var spots := [Vector2.ZERO]
+	if Touch.active:
+		for r in [10.0, 20.0]:
+			for i in 8:
+				spots.append(Vector2.from_angle(TAU * i / 8.0) * Touch.css(r))
+	for s in spots:
+		var hit := _ray(1 << (PICK_LAYER - 1), at + s)
+		if hit and hit.collider.has_meta("id"):
+			return hit.collider.get_meta("id")
+	return ""
+
+
+## ใช้ของที่อยู่ใกล้ตัว (ปุ่ม E / ปุ่ม "ใช้" บนจอสัมผัส)
+func use_near() -> void:
+	if can_move() and near_id != "":
+		_use(near_id)
 
 
 func _go_item(id: String) -> void:
@@ -703,7 +727,7 @@ func _on_arrived(ok: bool) -> void:
 	if ok or _dist_to(id) <= REACH + 0.6:
 		_use(id)
 	else:
-		G.say("ทางติดอยู่ ลองเดินเข้าไปใกล้ ๆ ด้วย WASD นะ")
+		G.say("ทางติดอยู่ ลองเดินเข้าไปใกล้ ๆ ด้วย %s นะ" % Touch.t("WASD", "จอย"))
 
 
 func _click_fx(p: Vector3) -> void:
@@ -779,8 +803,8 @@ func _update_tags() -> void:
 		return
 	# ของที่เมาส์ชี้
 	var hid := ""
-	if can_move() and get_global_rect().has_point(get_global_mouse_position()):
-		var hit := _ray(1 << (PICK_LAYER - 1))
+	if not Touch.active and can_move() and get_global_rect().has_point(get_global_mouse_position()):
+		var hit := _ray(1 << (PICK_LAYER - 1), container.get_local_mouse_position())
 		if hit and hit.collider.has_meta("id"):
 			hid = hit.collider.get_meta("id")
 	if hid != hovered:
@@ -809,13 +833,13 @@ func _update_tags() -> void:
 	prompt.visible = best != "" and best != hid
 	if prompt.visible:
 		var a: AABB = items[best].aabb
-		prompt_text.text = "E  " + items[best].label
+		prompt_text.text = Touch.t("E  ", "") + items[best].label
 		prompt.reset_size()
 		var sp := world_to_screen(Vector3(a.get_center().x, a.end.y + 0.55, a.get_center().z))
 		prompt.position = sp - Vector2(prompt.size.x * 0.5, prompt.size.y)
 	for id in items:
 		var mk: Sprite3D = items[id].marker
-		var hot: bool = id == hid or id == best
+		var hot: bool = id == hid or id == best or id == _pending
 		mk.modulate = Color(1, 1, 1, 1) if hot or items[id].quest else Color(1, 1, 1, 0.7)
 		mk.scale = Vector3.ONE * (1.35 if hot else 1.0)
 
@@ -847,8 +871,7 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
 	UI.modal(back)
 	add_child(back)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	back.add_child(cc)
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = width
@@ -863,10 +886,8 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	v.add_child(row)
 	for i in buttons.size():
 		row.add_child(UI.btn(buttons[i], func(): _pop_closed.emit(i), "primary" if i == buttons.size() - 1 else "", 18))
-	p.scale = Vector2(0.92, 0.92)
-	p.pivot_offset = p.size * 0.5
-	var tw := p.create_tween()
-	tw.tween_property(p, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+	cc.pop = 0.92
+	cc.create_tween().tween_property(cc, "pop", 1.0, 0.14).set_trans(Tween.TRANS_BACK)
 	S.play("open")
 	pop_depth += 1
 	var r: int = await _pop_closed
