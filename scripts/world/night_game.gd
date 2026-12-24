@@ -85,7 +85,7 @@ func _console(g: MiniGame) -> Dictionary:
 
 
 func _delivery() -> String:
-	if not await how_to("🛵 ไรเดอร์ส่งยา", "ขี่มอเตอร์ไซค์ส่งยาไปโรงพยาบาล!\n[b]แตะครึ่งบน / ครึ่งล่าง[/b]ของจอเพื่อเปลี่ยนเลน เก็บกล่องยา หลบกรวย หลุม และน้องหมา\n[color=#5b7085](คีย์บอร์ด: W · S หรือ ↑ ↓)[/color]"):
+	if not await how_to("🛵 ไรเดอร์ส่งยา", "ขี่มอเตอร์ไซค์ส่งยาไปโรงพยาบาล!\n[b]แตะครึ่งบน / ครึ่งล่าง[/b]ของจอเพื่อเปลี่ยนเลน เก็บกล่องยา หลบกรวย หลุม และน้องหมา" + keys_hint("W · S หรือ ↑ ↓")):
 		return ""
 	var r := await _console(DeliveryGame.new())
 	var tail := reward("delivery", r, 8, 20)

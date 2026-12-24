@@ -48,6 +48,11 @@ func how_to(title: String, how: String, start_t: String = "เริ่มเล
 	return await popup(title, UI.rich(how, 21), [quit_t, start_t], 700) == 1
 
 
+## บรรทัดบอกปุ่มคีย์บอร์ด (จอสัมผัสไม่ต้องบอก)
+func keys_hint(k: String) -> String:
+	return Touch.t("\n[color=#5b7085](คีย์บอร์ด: %s)[/color]" % k, "")
+
+
 ## เล่นมินิเกมทับฉาก แล้วคืนผล {score, max, good}
 func run_game(g: MiniGame, parent: Control = null) -> Dictionary:
 	game = g

@@ -166,7 +166,7 @@ func _tarot_shop() -> void:
 		box(Vector3(0.74, 1.12, 0.05), p + Vector3(0, 0.62, -0.03), mat(Tex.wood(Color("6a4030")), 32), false)
 		quad(TarotArt.face(s[1]), p + Vector3(0, 0.64, 0.0), 0.0, 92.0)
 		Models.put(world, "candles", p + Vector3(signf(s[0]) * 0.55, 0, 0.1), 0.0, 1.0, false)
-	add_item("tarot", "ร้านดูดวงไพ่ทาโรต์", AABB(TENT + Vector3(-1.5, 0, -0.9), Vector3(3.0, 1.5, 1.8)), TENT + Vector3(0, 0, 1.75), not Fate.read_today())
+	add_item("tarot", "ร้านดูดวงไพ่ทาโรต์", AABB(TENT + Vector3(-1.5, 0, -0.9), Vector3(3.0, 1.1, 1.8)), TENT + Vector3(0, 0, 1.75), not Fate.read_today())
 
 
 ## หลังกำแพง: ตึกแถวเปิดไฟ + ตึกในเมืองไกล ๆ · ด้านข้าง: แผงร่มเล็ก ๆ (ปิดขอบแมพ)

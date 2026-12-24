@@ -63,6 +63,10 @@ func _ready() -> void:
 	box.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			_click())
+	# คลิก/แตะโดนตัวหนังสือ รูป หรือป้ายชื่อ ต้องนับเป็นแตะกล่องด้วย
+	for c in [text, face_frame, face, name_tag, arrow]:
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.resized.connect(_stick_bottom)
 	resized.connect(_layout)
 	_layout()
 
@@ -78,7 +82,7 @@ func _layout() -> void:
 	text.custom_minimum_size.x = maxf(240.0, w - (200.0 if face_frame.visible else 50.0))
 	choices.custom_minimum_size.x = text.custom_minimum_size.x
 	box.reset_size()
-	box.position = Vector2((area.x - box.size.x) * 0.5, area.y - box.size.y - 18)
+	_stick_bottom()
 	if box.size.y > area.y * 0.6:
 		_relayout_again.call_deferred()
 	# ขนาดข้อความ/ปุ่มตัวเลือกจะคำนวณเสร็จในเฟรมถัดไป → จัดซ้ำอีกครั้ง กันกล่องสูงค้าง
@@ -88,7 +92,16 @@ func _layout() -> void:
 
 func _relayout_again() -> void:
 	box.reset_size()
-	box.position.y = (size.y if size.y > 100 else get_viewport_rect().size.y) - box.size.y - 18
+	_stick_bottom()
+
+
+## ชิดขอบล่างเสมอ — ถ้าตัวเลือกเยอะจนสูงเกินจอ (โทรศัพท์) ย่อทั้งกล่องให้พอดี
+func _stick_bottom() -> void:
+	var area := size if size.x > 100 and size.y > 100 else get_viewport_rect().size
+	var gap := 10.0 if Touch.short() else 18.0
+	var k := minf(1.0, (area.y - gap * 2) / maxf(box.size.y, 1.0))
+	box.scale = Vector2.ONE * k
+	box.position = Vector2((area.x - box.size.x * k) * 0.5, area.y - box.size.y * k - gap)
 
 
 func is_open() -> bool:
@@ -159,6 +172,13 @@ func _click() -> void:
 		return
 	if not _waiting_choice:
 		_advance.emit()
+
+
+## แตะ/คลิกตรงไหนของจอก็ข้ามบทพูดได้ (ปุ่มและหน้าต่างอื่นได้คลิกไปก่อนแล้ว)
+func _unhandled_input(e: InputEvent) -> void:
+	if visible and not _waiting_choice and e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_click()
+		get_viewport().set_input_as_handled()
 
 
 func _input(e: InputEvent) -> void:

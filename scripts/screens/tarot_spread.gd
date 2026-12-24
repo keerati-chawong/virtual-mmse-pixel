@@ -4,7 +4,6 @@ extends Control
 ## ใช้: var s := TarotSpread.new(); add_child(s); await s.choose(reading) แล้ว await s.reveal(i) ทีละใบ
 
 const N := 11
-const BIG := Vector2(180, 276)
 const SMALL := Vector2(108, 166)
 
 signal _chosen
@@ -15,16 +14,21 @@ var _slots: Array[Control] = []
 var _reading: Array = []
 var _hint: Label
 var _ready_pick := false
+var big := Vector2(180, 276)      # ไพ่ที่เลือกแล้ว (จอโทรศัพท์เตี้ยกว่า → เล็กลง ไม่ให้ทับพัดไพ่)
+var _top := 84.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if Touch.short():
+		big = Vector2(120, 184)
+		_top = 42.0
 
 
 func _slot_pos(i: int) -> Vector2:
-	return Vector2(size.x * 0.5 + (i - 1) * 226.0 - BIG.x * 0.5, 84)
+	return Vector2(size.x * 0.5 + (i - 1) * 226.0 - big.x * 0.5, _top)
 
 
 func choose(reading: Array) -> void:
@@ -36,7 +40,7 @@ func choose(reading: Array) -> void:
 		sb.border_color = Color(TarotArt.GOLD, 0.75)
 		sb.set_border_width_all(3)
 		s.add_theme_stylebox_override("panel", sb)
-		s.size = BIG
+		s.size = big
 		s.position = _slot_pos(i)
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(s)
@@ -44,7 +48,7 @@ func choose(reading: Array) -> void:
 		var l := UI.title(Fate.when_text(reading[i].day, reading[i].slot), 22, UI.GOLD, Color("2a1750"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.size = Vector2(226, 36)
-		l.position = Vector2(_slot_pos(i).x - 23, 42)
+		l.position = Vector2(_slot_pos(i).x + big.x * 0.5 - 113, _top - 42)
 		add_child(l)
 	_hint = UI.title("", 26, Color.WHITE, Color("2a1750"))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,7 +126,7 @@ func _pick(b: TextureButton) -> void:
 	move_child(b, -1)
 	var tw := b.create_tween().set_parallel(true)
 	tw.tween_property(b, "position", _slot_pos(i), 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tw.tween_property(b, "size", BIG, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(b, "size", big, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(b, "rotation_degrees", 0.0, 0.3)
 	_say_hint()
 	if _picked.size() == 3:
@@ -154,29 +158,30 @@ func reveal(i: int) -> void:
 	var r: Dictionary = _reading[i]
 	var c: Dictionary = Fate.CARDS[r.id]
 	var b := _picked[i] as TextureButton
-	b.pivot_offset = BIG * 0.5
+	b.pivot_offset = big * 0.5
+	var k := big.x / 180.0
 	S.play("flip", 0.7)
 	var tw := b.create_tween()
 	tw.tween_property(b, "scale:x", 0.0, 0.16).set_trans(Tween.TRANS_SINE)
 	await tw.finished
 	b.texture_normal = TarotArt.face(r.id, r.alt != "")
 	for part in [[c.no, 13, 28, 20], [c.name, 224, 38, 20]]:
-		var l := UI.label(part[0], part[3], Color("3b2168"), true)
+		var l := UI.label(part[0], roundi(part[3] * maxf(k, 0.75)), Color("3b2168"), true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.position = Vector2(12, part[1])
-		l.size = Vector2(BIG.x - 24, part[2])
+		l.position = Vector2(12 * k, part[1] * k)
+		l.size = Vector2(big.x - 24 * k, part[2] * k)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
 	var tw2 := b.create_tween()
 	tw2.tween_property(b, "scale:x", 1.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	S.play("star" if r.alt == "" else "bell")
-	for k in 8:
+	for j in 8:
 		var s := UI.label("✨", 22)
-		s.position = b.position + BIG * 0.5 + Vector2(-14, -16)
+		s.position = b.position + big * 0.5 + Vector2(-14, -16)
 		s.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(s)
-		var a := TAU * k / 8.0
+		var a := TAU * j / 8.0
 		var ts := s.create_tween().set_parallel(true)
 		ts.tween_property(s, "position", s.position + Vector2(cos(a) * 130, sin(a) * 170), 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		ts.tween_property(s, "modulate:a", 0.0, 0.6)

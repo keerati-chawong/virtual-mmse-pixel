@@ -12,8 +12,7 @@ static func _overlay(parent: Control, dim: float = 0.5) -> Array:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(root)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	cc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(cc)
 	var v := UI.vbox(8)
@@ -233,7 +232,7 @@ static func phone_game(parent: Control) -> int:
 	var g := PhoneGame.new()
 	g.size = screen.size
 	screen.add_child(g)
-	var cap := _caption(v, "🎮 กด Space / คลิก ตอนดาวถึงแถบทอง!")
+	var cap := _caption(v, "🎮 %s ตอนดาวถึงแถบทอง!" % Touch.t("กด Space / คลิก", "แตะหน้าจอมือถือ"))
 	var score: int = await g.finished
 	cap.text = "ได้ %d / %d ดาว %s" % [score, PhoneGame.ROUNDS, "🏆" if score >= 5 else ("👍" if score >= 3 else "😅")]
 	await parent.get_tree().create_timer(1.0).timeout
