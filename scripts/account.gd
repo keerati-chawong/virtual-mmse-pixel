@@ -1,5 +1,5 @@
 extends Node
-## บัญชีผู้เล่น (autoload "Acc"): ล็อกอินด้วยชื่อเล่น + PIN เก็บลง Google Sheet ผ่าน Google Apps Script
+## บัญชีผู้เล่น (autoload "Acc"): ล็อกอินด้วยชื่อ + PIN เก็บลง Google Sheet ผ่าน Google Apps Script
 ##
 ## ▸ ตั้งค่าที่ res://data/login_config.json
 ##     script_url    = URL เว็บแอป Apps Script ที่ลงท้ายด้วย /exec (ว่าง = โหมดทดลอง เก็บบัญชีไว้ในเครื่องนี้เท่านั้น)
@@ -21,11 +21,11 @@ const SYNC_DELAY := 4.0
 const VERSION := "2.5d-r8"
 
 const ERR_TEXT := {
-	"exists": "ชื่อเล่นนี้มีคนใช้แล้ว ลองชื่ออื่น หรือกด \"เข้าสู่ระบบ\" ถ้าเป็นของคุณเอง",
-	"not_found": "ยังไม่มีชื่อเล่นนี้ในระบบ กด \"สมัครใหม่\" ก่อนนะ",
+	"exists": "ชื่อนี้มีคนใช้แล้ว ลองเติมนามสกุลหรือตัวเลข หรือกด \"เข้าสู่ระบบ\" ถ้าเป็นของคุณเอง",
+	"not_found": "ยังไม่มีชื่อนี้ในระบบ กด \"สมัครใหม่\" ก่อนนะ",
 	"wrong_pin": "PIN ไม่ถูกต้อง",
 	"locked": "ใส่ PIN ผิดหลายครั้ง บัญชีถูกล็อกชั่วคราว รออีกประมาณ %d นาที",
-	"bad_nickname": "ชื่อเล่นต้องยาว 2–24 ตัวอักษร และห้ามขึ้นต้นด้วย = + - @",
+	"bad_nickname": "ชื่อต้องยาว 2–24 ตัวอักษร และห้ามขึ้นต้นด้วย = + - @",
 	"bad_pin": "PIN ไม่ถูกต้องตามรูปแบบ",
 	"busy": "ระบบกำลังยุ่ง ลองใหม่อีกครั้ง",
 	"net": "เชื่อมต่อ Google Sheet ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่ หรือเล่นโดยไม่ล็อกอินไปก่อน",
@@ -154,9 +154,9 @@ static func hash_pin(nick: String, pin: String) -> String:
 func check_input(nick: String, pin: String) -> String:
 	var n := nick.strip_edges()
 	if n.length() < 2 or n.length() > 24:
-		return "ชื่อเล่นต้องยาว 2–24 ตัวอักษร"
+		return "ชื่อต้องยาว 2–24 ตัวอักษร"
 	if n[0] in ["=", "+", "-", "@"]:
-		return "ชื่อเล่นห้ามขึ้นต้นด้วย = + - @"
+		return "ชื่อห้ามขึ้นต้นด้วย = + - @"
 	if not pin.is_valid_int() or pin.contains("-") or pin.contains("+"):
 		return "PIN ต้องเป็นตัวเลขเท่านั้น"
 	if pin.length() < cfg.pin_min or pin.length() > cfg.pin_max:

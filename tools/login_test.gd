@@ -67,7 +67,7 @@ func run(m: Node, d: String) -> void:
 	await shot("wrong_pin")
 	await fill(p, "ไม่มีคนนี้", "1234")
 	await wait(0.6)
-	ok("ไม่มีชื่อนี้", p.status.text.contains("ยังไม่มีชื่อเล่นนี้"))
+	ok("ไม่มีชื่อนี้", p.status.text.contains("ยังไม่มีชื่อนี้"))
 	await fill(p, id.to_upper() + " ", "1234")
 	await wait(1.2)
 	ok("ล็อกอินกลับมาได้ความคืบหน้าเดิม", G.day == 6 and Prof.coins() == 175)

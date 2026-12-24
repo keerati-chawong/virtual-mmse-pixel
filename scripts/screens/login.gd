@@ -1,6 +1,6 @@
 class_name LoginPanel
 extends Control
-## หน้าต่างเข้าสู่ระบบ / สมัครใหม่ (เปิดทับหน้าแรก) — ชื่อเล่น + PIN ตัวเลข · ช่องเพิ่มเติมตั้งได้ใน data/login_config.json
+## หน้าต่างเข้าสู่ระบบ / สมัครใหม่ (เปิดทับหน้าแรก) — ชื่อ + PIN ตัวเลข · ช่องเพิ่มเติมตั้งได้ใน data/login_config.json
 ## ข้อมูลไปเก็บที่ Google Sheet ผ่าน Acc (scripts/account.gd)
 
 signal done
@@ -60,7 +60,7 @@ func _ready() -> void:
 		var g := UI.btn("เล่นโดยไม่ล็อกอิน", _guest, "", 16)
 		v.add_child(g)
 
-	var note := "ใช้แค่ชื่อเล่น ไม่ต้องใช้ชื่อจริงหรืออีเมล · [b]อย่าใช้รหัส ATM หรือรหัสผ่านจริงเป็น PIN[/b]"
+	var note := "ถ้าชื่อซ้ำกับเพื่อน เติมนามสกุลหรือตัวเลขต่อท้ายได้\n[b]อย่าใช้รหัส ATM หรือรหัสผ่านจริงเป็น PIN[/b]"
 	if Acc.online():
 		note = "ข้อมูลบัญชีและความคืบหน้าเก็บใน Google Sheet ของทีม เล่นต่อเครื่องอื่นได้\n" + note
 	else:
@@ -81,7 +81,7 @@ func _set_tab(t: String) -> void:
 	var old_nick := nick.text if nick else Acc.last_nick
 	UI.clear(body)
 	extra_inputs.clear()
-	nick = _field("ชื่อเล่น", "เช่น โลมา", false)
+	nick = _field("ชื่อ", "ชื่อจริงหรือชื่อเล่น", false)
 	nick.text = old_nick
 	nick.max_length = 24
 	pin = _field("PIN (ตัวเลข %s หลัก)" % _pin_len(), "••••", true)

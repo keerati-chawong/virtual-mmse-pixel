@@ -75,7 +75,7 @@
 | `scripts/mmse/data.gd` (autoload `D`) | **เนื้อหา MMSE ทั้งหมด**: เคส 9 เคส (ง่าย/ปานกลาง/ยาก อย่างละ 3) ข้อคำถาม ตัวเลือกวิธีถาม คำตอบถูก จุดตัดแปลผล — แก้เคส/เพิ่มเคสที่ไฟล์นี้ |
 | `scripts/mmse/parts.gd` · `run.gd` (autoload `M`) | พฤติกรรมผู้ป่วย (สุ่มคำตอบตามความยาก) · สถานะรอบประเมิน |
 | `scripts/profile.gd` (autoload `Prof`) | เหรียญ ราคาเสื้อผ้า (`PRICES`) Achievement (`ACH`) วิธีได้เหรียญ (`COIN_RULES`) |
-| `scripts/account.gd` (autoload `Acc`) · `scripts/screens/login.gd` | ล็อกอินด้วยชื่อเล่น + PIN เก็บลง Google Sheet · แยกเซฟตามผู้เล่น · ส่งความคืบหน้าและผล MMSE ขึ้นชีต |
+| `scripts/account.gd` (autoload `Acc`) · `scripts/screens/login.gd` | ล็อกอินด้วยชื่อ + PIN เก็บลง Google Sheet · แยกเซฟตามผู้เล่น · ส่งความคืบหน้าและผล MMSE ขึ้นชีต |
 | `data/login_config.json` | URL ของ Apps Script · เปิด/ปิดเล่นโดยไม่ล็อกอิน · ความยาว PIN · ช่องที่ให้กรอกเพิ่มตอนสมัคร |
 | `server/google-sheet/` | สคริปต์ฝั่ง Google Sheet (`Code.gs`) + **วิธีติดตั้ง** (`README.md`) |
 | `tools/login_test.gd` | ทดสอบล็อกอินอัตโนมัติ: `Godot --path . -- --logintest <dir> [--login-url <url>]` |
