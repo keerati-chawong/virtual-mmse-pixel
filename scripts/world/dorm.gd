@@ -22,11 +22,11 @@ func setup(args: Dictionary) -> void:
 func build() -> void:
 	var night := mode == "night"
 	# ---------- โครงห้อง ----------
-	var floor_m := mat(Tex.floor_wood(), 32)
+	var floor_m := mat(Tex.floor_wood())
 	box(Vector3(8.0, 0.3, 5.0), Vector3(0, -0.15, 0), floor_m, false)
 	box(Vector3(8.4, 0.12, 0.06), Vector3(0, -0.24, 2.53), flat(Color("8e5f3b")), false)
 	walk_floor(Vector2(8, 5))
-	var wall_m := mat(Tex.wall(Color("f3e9da")), 32)
+	var wall_m := mat(Tex.wall(Color("f3e9da")))
 	box(Vector3(8.4, 2.8, 0.2), Vector3(0, 1.4, -2.6), wall_m)
 	box(Vector3(0.2, 2.8, 5.2), Vector3(-4.1, 1.4, 0), wall_m)
 	box(Vector3(0.2, 2.8, 5.2), Vector3(4.1, 1.4, 0), wall_m)
@@ -38,61 +38,47 @@ func build() -> void:
 	block(Vector3(8, 1, 0.2), Vector3(0, 0.5, 2.6))
 
 	# ---------- เตียง + หมอนแมว ----------
-	var wood_d := mat(Tex.wood(Color("a5693f")), 32)
-	box(Vector3(1.05, 0.32, 2.05), Vector3(-3.4, 0.16, -1.45), wood_d)
-	box(Vector3(0.98, 0.16, 1.95), Vector3(-3.4, 0.4, -1.45), mat(Tex.sheet(), 32), false)
-	box(Vector3(1.02, 0.09, 1.2), Vector3(-3.4, 0.52, -0.92), mat(Tex.fabric(Color("f7c6cf"), Color("fbfbf7"), 4), 32), false)
-	box(Vector3(0.72, 0.13, 0.36), Vector3(-3.4, 0.55, -2.15), mat(Tex.sheet(), 32), false)
-	box(Vector3(1.05, 0.95, 0.08), Vector3(-3.4, 0.48, -2.47), wood_d, false)
-	prop(Tex.cat_pillow(), Vector3(-3.18, 0.5, -1.72), 0.025)
+	mdl("bed", Vector3(-3.4, 0, -1.45), {"solid": Vector3(1.05, 0.6, 2.05)})
+	prop(Tex.cat_pillow(), Vector3(-3.2, 0.57, -1.75), 0.025)
 	quad(Tex.board(), Vector3(-3.35, 1.75, -2.49), 0, 32)
-	# ---------- หน้าต่าง + แสงเช้า ----------
-	quad(Tex.window(night), Vector3(-1.75, 1.62, -2.49), 0, 32, true)
-	box(Vector3(1.6, 0.06, 0.2), Vector3(-1.75, 0.96, -2.42), trim, false)
-	prop(Tex.plant(), Vector3(-2.55, 0, -2.2), 0.034)
+	# ---------- หน้าต่าง + ม่าน ----------
+	quad(Tex.view(night), Vector3(-1.75, 1.62, -2.49), 0, 32, true)
+	mdl("window_set", Vector3(-1.75, 1.62, -2.48))
+	mdl("plant", Vector3(-2.52, 0, -2.18))
 	# ---------- โต๊ะหนังสือ ----------
-	var wood_l := mat(Tex.wood(Color("dcb68c")), 32)
-	box(Vector3(1.4, 0.06, 0.62), Vector3(0.0, 0.76, -2.15), wood_l)
-	for lx in [-0.64, 0.64]:
-		box(Vector3(0.06, 0.73, 0.5), Vector3(lx, 0.37, -2.15), wood_l, false)
-	box(Vector3(0.42, 0.24, 0.56), Vector3(0.38, 0.6, -2.15), wood_l, false)
-	box(Vector3(0.44, 0.06, 0.44), Vector3(-0.15, 0.46, -1.6), mat(Tex.fabric(Color("8fc2e8"), Color("bfe0f5"), 3), 32))
-	box(Vector3(0.44, 0.46, 0.05), Vector3(-0.15, 0.72, -1.38), mat(Tex.fabric(Color("8fc2e8"), Color("bfe0f5"), 3), 32), false)
-	for cx in [-0.33, 0.03]:
-		for cz in [-1.78, -1.42]:
-			box(Vector3(0.04, 0.44, 0.04), Vector3(cx, 0.22, cz), flat(Color("8a9aae")), false)
-	prop(Tex.books(), Vector3(-0.42, 0.79, -2.3), 0.026)
-	prop(Tex.lamp(night), Vector3(0.48, 0.79, -2.28), 0.03)
+	mdl("desk", Vector3(0.0, 0, -2.15), {"solid": Vector3(1.4, 0.8, 0.62)})
+	mdl("chair", Vector3(-0.15, 0, -1.58), {"solid": Vector3(0.44, 0.8, 0.44)})
+	mdl("books", Vector3(-0.36, 0.79, -2.33))
+	mdl("desk_lamp", Vector3(0.52, 0.79, -2.25), {"glow": 1.6 if night else 0.15})
+	mdl("backpack", Vector3(-0.98, 0, -2.2), {"rot": 14.0})
 	quad(Tex.calendar(G.day - 1 - ((G.day - 1) / 7) * 7, G.WEEK), Vector3(-0.32, 1.66, -2.49), 0, 34)
 	clock_quad = quad(Tex.clock(G.time_min), Vector3(0.48, 1.98, -2.49), 0, 34)
 	# ---------- ตู้เสื้อผ้า ----------
-	box(Vector3(1.2, 2.06, 0.58), Vector3(1.45, 1.03, -2.2), mat(Tex.wood(Color("b88050")), 32))
-	quad(Tex.wardrobe_front(), Vector3(1.45, 1.03, -1.905), 0, 32)
+	mdl("wardrobe", Vector3(1.45, 0, -2.2), {"solid": Vector3(1.2, 2.06, 0.58)})
+	mdl("basket", Vector3(2.28, 0, -2.25))
 	# ---------- ห้องน้ำ / ประตูหน้าห้อง ----------
-	quad(Tex.door("bath"), Vector3(3.02, 1.0, -2.49), 0, 32)
+	mdl("door", Vector3(3.02, 0, -2.5), {"paint": Color("9ccbe8")})
+	board("ห้องน้ำ", Vector3(3.02, 1.62, -2.42), Vector2(0.62, 0.24), Color("2f6fb8"), 13)
 	decal(Tex.mat(Color("9fd5b8")), Vector3(3.02, 0.012, -2.05), 32)
-	quad(Tex.door("front"), Vector3(3.99, 1.0, 0.95), -90, 32)
+	mdl("door", Vector3(4.0, 0, 0.95), {"paint": Color("c07a4c"), "rot": -90.0})
 	decal(Tex.mat(Color("c9a171"), 28, 18), Vector3(3.55, 0.012, 0.95), 32, 90)
-	box(Vector3(0.34, 0.5, 0.9), Vector3(3.78, 0.25, -0.6), wood_l)
+	mdl("cabinet", Vector3(3.79, 0, -0.6), {"rot": -90.0, "solid": Vector3(0.34, 0.6, 0.9)})
+	mdl("shelf", Vector3(3.99, 1.45, -0.6), {"rot": -90.0})
+	mdl("fan", Vector3(3.7, 0, -1.72), {"rot": -40.0})
 	# ---------- พรม + โต๊ะญี่ปุ่น ----------
 	decal(Tex.rug(), Vector3(0.0, 0.012, 0.6), 32)
-	box(Vector3(1.0, 0.05, 0.62), Vector3(0.0, 0.33, 0.6), wood_l)
-	for tx in [-0.44, 0.44]:
-		for tz in [0.36, 0.84]:
-			box(Vector3(0.05, 0.3, 0.05), Vector3(tx, 0.15, tz), wood_l, false)
+	mdl("low_table", Vector3(0.0, 0, 0.6), {"solid": Vector3(1.0, 0.4, 0.62)})
 	decal(Tex.mat(Color("f3a6c0"), 16, 16), Vector3(0.0, 0.014, 1.25), 32)
 
 	# ---------- แสง ----------
 	if night:
-		env.ambient_light_color = Color("b8c2f0")
-		env.ambient_light_energy = 0.42
+		light_rig("room_night")
 		env.background_color = Color("161a30")
-		sun.light_color = Color("8a9ad8")
-		sun.light_energy = 0.22
 		omni(Vector3(0.45, 1.25, -1.9), Color("ffc477"), 1.6, 3.6, true)
 		omni(Vector3(0, 2.5, 0.6), Color("ffe2b8"), 0.9, 7.0)
 		omni(Vector3(-1.75, 1.6, -2.0), Color("7a8ad8"), 0.5, 2.5)
 	else:
+		light_rig("room")
 		omni(Vector3(-1.75, 1.6, -1.9), Color("d8ecff"), 0.3, 3.0)
 		light_shaft(Vector3(-1.95, 0.85, -1.45), Vector2(0.62, 2.5), Vector3(-50, 0, 0))
 		light_shaft(Vector3(-1.35, 0.85, -1.45), Vector2(0.62, 2.5), Vector3(-50, 0, 0))
@@ -361,6 +347,7 @@ func _pick_destination() -> String:
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UI.modal(back)
 	add_child(back)
 	var cc := FitCenter.new()
 	back.add_child(cc)
@@ -368,7 +355,7 @@ func _pick_destination() -> String:
 	cc.add_child(p)
 	var v := UI.vbox(14)
 	p.add_child(v)
-	v.add_child(UI.title("🚪 วันนี้จะไปที่ไหน?", 28, UI.GOLD))
+	v.add_child(UI.heading("🚪 วันนี้จะไปที่ไหน?", 28))
 	var row := UI.hbox(14)
 	v.add_child(row)
 	for id in ["community", "hospital", "faculty"]:

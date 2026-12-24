@@ -10,21 +10,19 @@ const MY_X := 0.0      # ประตูห้องเรา (ห้อง 304)
 func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 40)
 	env.background_color = Color("141a33")
-	env.ambient_light_color = Color("c8d0f0")
-	env.ambient_light_energy = 0.5
-	sun.light_color = Color("8a9ad8")
-	sun.light_energy = 0.2
+	light_rig("room_night")
+	env.ambient_light_energy = 0.56
 	cam_offset = Vector3(0, 4.6, 9.6)
 	cam_clamp = Rect2(-5.0, -0.2, 10.0, 0.4)
 	cam_y = 1.0
 
 	# พื้น + ผนังหลังยาว (กว้างกว่ามุมกล้อง จะได้ไม่เห็นขอบ)
-	box(Vector3(40, 0.3, 4.4), Vector3(0, -0.15, 0), mat(Tex.floor_tile(Color("d8d2c4"), Color("cbc4b4")), 32), false)
+	box(Vector3(40, 0.3, 4.4), Vector3(0, -0.15, 0), mat(Tex.floor_tile(Color("d8d2c4"), Color("cbc4b4"))), false)
 	walk_floor(Vector2(24, 2.6), Vector3(0, 0, -0.1))
 	block(Vector3(24, 2, 0.2), Vector3(0, 1, 1.25))
 	block(Vector3(0.2, 2, 3), Vector3(-11.5, 1, 0))
 	block(Vector3(0.2, 2, 3), Vector3(11.5, 1, 0))
-	var wall_m := mat(Tex.wall(Color("efe3cf")), 32)
+	var wall_m := mat(Tex.wall(Color("efe3cf")))
 	box(Vector3(40, 3.0, 0.2), Vector3(0, 1.5, -1.6), wall_m)
 	box(Vector3(40, 0.9, 0.04), Vector3(0, 0.45, -1.48), flat(Color("d9c4a4")), false)
 	# ระเบียงด้านหน้า: ขอบปูน + ราวเหล็ก (มองเห็นเมืองตอนกลางคืนผ่านช่องว่าง)
@@ -36,21 +34,20 @@ func build() -> void:
 	var rooms := [301, 302, 303, 304, 305, 306, 307]
 	for i in rooms.size():
 		var x := MY_X + (i - 3) * 3.0
-		quad(Tex.door("room"), Vector3(x, 1.0, -1.49), 0, 32)
-		board("%d" % rooms[i], Vector3(x, 2.15, -1.47), Vector2(0.6, 0.26), Color("3f86d6") if rooms[i] == 304 else Color("6a5a4a"), 12)
+		mdl("door", Vector3(x, 0, -1.5), {"paint": Color("4d94d8") if rooms[i] == 304 else [Color("b9784e"), Color("a86a48")][i % 2]})
+		board("%d" % rooms[i], Vector3(x, 2.38, -1.45), Vector2(0.6, 0.26), Color("2f6fb8") if rooms[i] == 304 else Color("6a5a4a"), 14)
 		if i % 2 == 0 and i < 6:
-			box(Vector3(0.7, 0.4, 0.3), Vector3(x + 0.95, 0.2, -1.3), mat(Tex.wood(Color("b98352")), 32), false)   # ชั้นวางรองเท้า
-			for k in 3:
-				box(Vector3(0.16, 0.06, 0.24), Vector3(x + 0.72 + k * 0.22, 0.43, -1.3), flat([Color("e0574f"), Color("f6f7fa"), Color("3f86d6")][k]), false)
+			mdl("shoe_rack", Vector3(x + 1.15, 0, -1.3))
 		omni(Vector3(x, 2.6, -0.6), Color("fff0d0"), 0.55, 3.2)
 	# ป้ายชื่อหน้าห้องเรา + พรมเช็ดเท้า + ต้นไม้
 	decal(Tex.mat(Color("f3a6c0"), 16, 10), Vector3(MY_X, 0.012, -0.95), 32)
-	prop(Tex.plant(), Vector3(MY_X - 0.95, 0, -1.3), 0.03)
+	mdl("plant", Vector3(MY_X - 0.95, 0, -1.2))
 	# ถังดับเพลิง · บอร์ดประกาศ · ป้ายทางหนีไฟ
-	box(Vector3(0.22, 0.5, 0.22), Vector3(-4.6, 0.25, -1.35), flat(Color("d8453b")))
+	mdl("extinguisher", Vector3(-4.6, 0, -1.35), {"solid": Vector3(0.22, 0.5, 0.22)})
+	mdl("bin", Vector3(1.55, 0, -1.25), {"paint": Color("4fa65e")})
 	board("📌 ประกาศหอพัก\nปิดประตูหอ 23.00 น.", Vector3(4.5, 1.6, -1.47), Vector2(1.3, 0.7), Color("f6efe0"), 11)
-	board("🏃 EXIT · บันได", Vector3(10.8, 2.3, -1.47), Vector2(1.4, 0.3), Color("2e9a62"), 12)
-	quad(Tex.door("bath"), Vector3(10.8, 1.0, -1.49), 0, 32)
+	board("🏃 EXIT · บันได", Vector3(10.8, 2.4, -1.45), Vector2(1.4, 0.3), Color("2e9a62"), 12)
+	mdl("door", Vector3(10.8, 0, -1.5), {"paint": Color("7fb09a")})
 	# เพื่อนบ้านถือตะกร้าผ้าเดินไปมา
 	wander({"hair": "long", "hair_c": 1, "skin": 1, "eyes": 2, "outfit": "pajama", "bottom": "pants"},
 		[Vector3(-9.0, 0, 0.2), Vector3(-3.0, 0, 0.4), Vector3(-9.0, 0, 0.6)], 0.35, Vector2(2.0, 5.0))

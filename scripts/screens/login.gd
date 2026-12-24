@@ -22,6 +22,7 @@ var busy := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	UI.modal(self)
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -33,7 +34,7 @@ func _ready() -> void:
 	cc.add_child(p)
 	var v := UI.vbox(8 if Touch.short() else 12)   # จอมือถือเตี้ย → ชิดกว่า
 	p.add_child(v)
-	v.add_child(UI.title("🔒 เข้าสู่ระบบ", 30, UI.GOLD))
+	v.add_child(UI.heading("🔒 เข้าสู่ระบบ", 28))
 
 	var tabs := UI.hbox(8)
 	for t in [["login", "เข้าสู่ระบบ"], ["register", "สมัครใหม่"]]:

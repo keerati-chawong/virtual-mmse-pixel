@@ -30,20 +30,21 @@ func run(m: Node, d: String) -> void:
 	await shot("pin_mismatch")
 	p.remember.button_pressed = true
 	await fill(p, id, "1234", "1234")
-	await wait(1.2)
+	await idle(p)
 	ok("สมัครสำเร็จ", Acc.logged_in() and Acc.display_name() == id)
 	ok("ย้ายความคืบหน้าเดิมมา", G.day == 3 and Prof.coins() == 75)
+	await wait(1.5)   # รอ fade จบ
 	await shot("title_logged_in")
 	G.day = 6
 	G.look.hair = "bun"
 	Prof.add_coins(100)
 	G.save()
 	if Acc.online():
-		await wait(Acc.SYNC_DELAY + 1.0)
+		await until(func(): return not Acc._meta().dirty and not Acc._syncing, 25.0)
 		ok("ส่งขึ้น Sheet แล้ว", not Acc._meta().dirty and int(Acc._meta().base) > 0)
 		Acc.log_result({"place": "hospital", "difficulty": "easy", "mode": "full", "case": "ทดสอบ", "score_given": 24,
 			"score_truth": 25, "score_max": 30, "stars": 2, "miss": 1, "coins": 50})
-		await wait(0.6)
+		await wait(1.5)
 		# เปิดเกมใหม่โดยยังจำการล็อกอินไว้ แต่ไฟล์ในเครื่องหาย (เหมือนย้ายเครื่อง)
 		wipe_user()
 		G.reload()
@@ -62,14 +63,14 @@ func run(m: Node, d: String) -> void:
 	p = panel()
 	ok("จำชื่อเล่นล่าสุด", p.tab == "login" and p.nick.text == id)
 	await fill(p, id, "0000")
-	await wait(0.6)
+	await idle(p)
 	ok("PIN ผิด", p.status.text.contains("PIN ไม่ถูกต้อง"))
 	await shot("wrong_pin")
 	await fill(p, "ไม่มีคนนี้", "1234")
-	await wait(0.6)
+	await idle(p)
 	ok("ไม่มีชื่อนี้", p.status.text.contains("ยังไม่มีชื่อนี้"))
 	await fill(p, id.to_upper() + " ", "1234")
-	await wait(1.2)
+	await idle(p)
 	ok("ล็อกอินกลับมาได้ความคืบหน้าเดิม", G.day == 6 and Prof.coins() == 175)
 	G.reset_all()
 	ok("เริ่มใหม่", G.day == 1 and Prof.coins() == 50)
@@ -106,6 +107,15 @@ func fill(p: LoginPanel, nick: String, pin: String, pin2: String = "") -> void:
 		p.pin2.text = pin2
 	p.submit.pressed.emit()
 	await wait(0.2)
+
+## รอจนคำขอของหน้าล็อกอินตอบกลับ (หรือหน้าต่างปิดไปแล้วเพราะสำเร็จ)
+func idle(p) -> void:
+	await until(func(): return not is_instance_valid(p) or p.is_queued_for_deletion() or not p.busy, 25.0)
+
+func until(cond: Callable, limit: float) -> void:
+	var end := Time.get_ticks_msec() + int(limit * 1000)
+	while not cond.call() and Time.get_ticks_msec() < end:
+		await get_tree().process_frame
 
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout

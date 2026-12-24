@@ -7,6 +7,9 @@ const SHRINK := 2
 const PICK_LAYER := 2
 const FLOOR_LAYER := 4
 const REACH := 1.25
+const SURFACE := preload("res://assets/shaders/surface.gdshader")
+const MODEL := preload("res://assets/shaders/model.gdshader")
+const SPRITE := preload("res://assets/shaders/sprite.gdshader")
 
 var container: SubViewportContainer
 var vp: SubViewport
@@ -33,6 +36,10 @@ var busy := 0              # > 0 = ห้ามผู้เล่นขยับ
 var _pending := ""         # ของที่กำลังเดินไปหา
 var signs := []            # ป้ายข้อความไทยที่ลอยตามจุดในโลก 3D
 var post: ShaderMaterial
+var fx: ShaderMaterial     # เงาตามซอก/ขอบ/เบลอ (อ่านความลึก)
+var _mats := {}
+static var _boxes := {}
+static var _meshes := {}
 var _life := []          # สิ่งที่ขยับเองให้ฉากมีชีวิต (ต้นไม้ไหว รถวิ่ง นก ไก่ คนเดินเล่น)
 var _life_t := 0.0
 
@@ -52,6 +59,7 @@ func _ready() -> void:
 	add_child(container)
 	vp = SubViewport.new()
 	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.mesh_lod_threshold = 0.0   # โมเดลตัวเล็กอยู่แล้ว ไม่ต้องลดรายละเอียด
 	vp.positional_shadow_atlas_size = 1024
 	vp.handle_input_locally = false
 	container.add_child(vp)
@@ -63,24 +71,20 @@ func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("2b3352")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("f3e6d6")
-	env.ambient_light_energy = 0.34
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.88
+	env.ambient_light_color = Color("ccd6f5")
+	env.ambient_light_energy = 0.52
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR   # สีของ pixel art ออกมาตรงตามที่วาด (ปรับโทนต่อใน post.gdshader)
 	env.glow_enabled = true
 	env.glow_intensity = 0.04
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.6
-	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.2
 	we.environment = env
 	world.add_child(we)
 
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, -28, 0)
-	sun.light_color = Color("fff0d9")
-	sun.light_energy = 0.8
+	sun.light_color = Color("ffeccb")
+	sun.light_energy = 0.62
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.6
 	sun.shadow_opacity = 0.7
@@ -92,6 +96,9 @@ func _ready() -> void:
 	cam.fov = 29
 	cam.current = true
 	world.add_child(cam)
+	_screen_fx()
+	RenderingServer.global_shader_parameter_set("fx_cloud", 0.0)
+	RenderingServer.global_shader_parameter_set("fx_wind", 1.0)
 
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -126,30 +133,122 @@ func on_item(_id: String) -> void:
 # ============================================================
 # ตัวช่วยสร้างฉาก
 # ============================================================
-func mat(t: Texture2D, ppm: float = 32.0, tint: Color = Color.WHITE) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = t
-	m.albedo_color = tint
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.roughness = 1.0
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
+## แผ่นเต็มจอหน้ากล้อง: เงาตามซอก เส้นขอบ เบลอตามระยะ (assets/shaders/screen_fx.gdshader)
+func _screen_fx() -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	mi.mesh = q
+	fx = ShaderMaterial.new()
+	fx.shader = preload("res://assets/shaders/screen_fx.gdshader")
+	fx.set_shader_parameter("taps", 8 if Touch.active else 14)
+	fx.render_priority = -100   # วาดก่อนควัน/แสง/ป้ายโปร่งใสอื่น ๆ
+	mi.material_override = fx
+	mi.extra_cull_margin = 16384.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cam.add_child(mi)
+
+## วัสดุแบบมี texture ปูตามพิกัดโลก · ground = พื้นกว้าง (ไล่สีเป็นหย่อม)
+func mat(t: Texture2D, ppm: float = Tiles.PPM, tint: Color = Color.WHITE, ground: float = 0.0) -> ShaderMaterial:
+	var key := "%d_%s_%s_%s" % [t.get_rid().get_id() if t else 0, ppm, tint.to_html(), ground]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = SURFACE
+	m.set_shader_parameter("tint", tint)
+	m.set_shader_parameter("ground", ground)
 	if t:
-		m.uv1_scale = Vector3.ONE * (ppm / t.get_width())
+		m.set_shader_parameter("tex", t)
+		m.set_shader_parameter("use_tex", true)
+		m.set_shader_parameter("tex_scale", ppm / t.get_width())
+	_mats[key] = m
 	return m
 
-func flat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 1.0
+## พื้นกว้างกลางแจ้ง (หญ้า ดิน ทางเท้า)
+func gnd(t: Texture2D) -> ShaderMaterial:
+	return mat(t, Tiles.PPM, Color.WHITE, 1.0)
+
+## สีท้องฟ้า/พื้นหลัง — screen_fx ระบายเองตรงที่ไม่มีวัตถุ (สีพื้นหลังของ Environment ออกมาซีดกว่าที่ตั้งใน Compatibility)
+func sky(c: Color) -> void:
+	fx.set_shader_parameter("sky", c)
+	fx.set_shader_parameter("use_sky", true)
+
+## ชุดแสงของฉาก: day · evening · night · room · room_night
+func light_rig(kind: String) -> void:
+	var rigs := {
+		"day": ["fff0d0", 0.66, Vector3(-50, -30, 0), "d6dcf0", 0.50, 1.0],
+		"evening": ["ffb074", 0.82, Vector3(-24, 38, 0), "d3b4c8", 0.52, 0.6],
+		"night": ["8296ee", 0.30, Vector3(-60, -20, 0), "8f9ae6", 0.50, 0.0],
+		"room": ["ffeccb", 0.62, Vector3(-52, -28, 0), "e6dade", 0.50, 0.0],
+		"room_night": ["8a9ad8", 0.16, Vector3(-52, -28, 0), "8f98d8", 0.42, 0.0],
+	}
+	var r: Array = rigs[kind]
+	sun.light_color = Color(r[0])
+	sun.light_energy = r[1]
+	sun.rotation_degrees = r[2]
+	env.ambient_light_color = Color(r[3])
+	env.ambient_light_energy = r[4]
+	RenderingServer.global_shader_parameter_set("fx_cloud", r[5])
+
+## วัสดุสีเรียบ (มีเกรนบาง ๆ) · glow > 0 = เรืองแสงเอง
+func flat(c: Color, glow: float = 0.0) -> ShaderMaterial:
+	var key := "f_%s_%s" % [c.to_html(), glow]
+	if _mats.has(key):
+		return _mats[key]
+	var m := ShaderMaterial.new()
+	m.shader = SURFACE
+	m.set_shader_parameter("tint", c)
+	m.set_shader_parameter("glow", glow)
+	_mats[key] = m
+	return m
+
+## กล่องลบมุม (ขอบรับแสงเป็นเส้น) — แชร์ mesh ตามขนาด
+static func bevel_box(sz: Vector3) -> ArrayMesh:
+	if _boxes.has(sz):
+		return _boxes[sz]
+	var h := sz * 0.5
+	var b := minf(0.035, minf(sz.x, minf(sz.y, sz.z)) * 0.22)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var quad_of := func(p: Array, n: Vector3, edge: float) -> void:
+		st.set_normal(n)
+		st.set_color(Color(edge, 0, 0))
+		var o := [0, 1, 2, 0, 2, 3] if p.size() == 4 else [0, 1, 2]
+		if (p[1] - p[0]).cross(p[2] - p[0]).dot(n) > 0.0:   # Godot วางหน้าแบบตามเข็ม
+			o.reverse()
+		for i in o:
+			st.add_vertex(p[i])
+	var ax := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+	for i in 3:
+		var u: Vector3 = ax[(i + 1) % 3]
+		var v: Vector3 = ax[(i + 2) % 3]
+		var hu := h.dot(u)
+		var hv := h.dot(v)
+		var hi := h.dot(ax[i])
+		for s in [-1.0, 1.0]:
+			var c: Vector3 = ax[i] * hi * s
+			quad_of.call([c - u * (hu - b) - v * (hv - b), c + u * (hu - b) - v * (hv - b), c + u * (hu - b) + v * (hv - b), c - u * (hu - b) + v * (hv - b)], ax[i] * s, 0.0)
+		# ขอบ 4 เส้นที่ขนานกับแกน i
+		for su in [-1.0, 1.0]:
+			for sv in [-1.0, 1.0]:
+				var a0: Vector3 = u * su * hu + v * sv * (hv - b)
+				var a1: Vector3 = u * su * (hu - b) + v * sv * hv
+				var e: Vector3 = ax[i] * (hi - b)
+				quad_of.call([a0 - e, a0 + e, a1 + e, a1 - e], (u * su + v * sv).normalized(), 1.0)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz_ in [-1.0, 1.0]:
+				var k := Vector3(sx, sy, sz_)
+				var o := h - Vector3.ONE * b
+				quad_of.call([Vector3(h.x, o.y, o.z) * k, Vector3(o.x, h.y, o.z) * k, Vector3(o.x, o.y, h.z) * k], k.normalized(), 1.0)
+	var m := st.commit()
+	_boxes[sz] = m
 	return m
 
 ## กล่อง (ผนัง พื้น เฟอร์นิเจอร์) — solid = ชนได้
 func box(sz: Vector3, pos: Vector3, m: Material, solid: bool = true, parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
+	mi.mesh = bevel_box(sz)
 	mi.material_override = m
 	mi.position = pos
 	(parent if parent else world).add_child(mi)
@@ -192,7 +291,7 @@ func decal(t: Texture2D, pos: Vector3, ppm: float = 32.0, rot: float = 0.0) -> M
 
 ## แผ่นฉากแบบไดโอรามา: ผิวบน + ขอบดินด้านข้าง (หนา thick)
 func island(sz: Vector2, center: Vector3, top: Material, thick: float = 0.6, side: Material = null) -> void:
-	box(Vector3(sz.x, thick, sz.y), Vector3(center.x, -thick * 0.5 - 0.03, center.z), side if side else mat(Tex.soil(), 32), false)
+	box(Vector3(sz.x, thick, sz.y), Vector3(center.x, -thick * 0.5 - 0.03, center.z), side if side else mat(Tex.soil()), false)
 	box(Vector3(sz.x, 0.06, sz.y), Vector3(center.x, -0.03, center.z), top, false)
 
 ## หลังคาจั่ว (สันหลังคาตามแกน X) — w = ยาวตาม X, d = ลึกตาม Z, h = สูงจากชายคาถึงสัน
@@ -214,8 +313,123 @@ func board(text: String, pos: Vector3, sz: Vector2, face: Color, text_size: int 
 	if posts > 0.0:
 		for px in [-sz.x * 0.42, sz.x * 0.42]:
 			box(Vector3(0.1, posts, 0.1), Vector3(pos.x + px, posts * 0.5, pos.z - 0.06), flat(frame_c), false)
-	var l := add_sign(text, pos + Vector3(0, 0, 0.06), text_size, Color.WHITE, "")
+	var l := add_sign(text, pos + Vector3(0, 0, 0.06), text_size, Color.WHITE if face.get_luminance() < 0.6 else UI.PAPER_INK, "")
+	l.set_meta("mid", true)   # ตัวหนังสืออยู่กลางแผ่นป้าย
+	if face.get_luminance() >= 0.6:
+		(l.get_child(0) as Label).add_theme_constant_override("outline_size", 0)
 	return l
+
+## โมเดลจาก Blender (assets/models/<ชื่อ>.glb ปั้นด้วย tools/blender/build_models.py) — ฐานอยู่ที่ pos
+## o = {rot, scale (float/Vector3), paint, paint2, tint, glow, solid (ขนาดกล่องชน), shadow, parent}
+func mdl(id: String, pos: Vector3, o: Dictionary = {}) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = model_mesh(id)
+	mi.material_override = _model_mat(o)
+	mi.position = pos
+	mi.rotation_degrees.y = o.get("rot", 0.0)
+	var sc = o.get("scale", 1.0)
+	mi.scale = sc if sc is Vector3 else Vector3.ONE * float(sc)
+	if not o.get("shadow", true):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(o.get("parent", world) as Node3D).add_child(mi)
+	if o.has("solid"):
+		var sz: Vector3 = o.solid
+		block(sz, pos + Vector3(0, sz.y * 0.5, 0))
+	return mi
+
+static func model_mesh(id: String) -> Mesh:
+	if not _meshes.has(id):
+		var n: Node = load("res://assets/models/%s.glb" % id).instantiate()
+		var found := n.find_children("*", "MeshInstance3D", true, false)
+		_meshes[id] = (found[0] if found.size() else n).mesh
+		n.free()
+	return _meshes[id]
+
+func _model_mat(o: Dictionary) -> ShaderMaterial:
+	var key := "m_%s_%s_%s_%s_%s" % [o.get("lit", 0.0), o.get("paint", Color.WHITE), o.get("paint2", Color.WHITE), o.get("tint", Color.WHITE), o.get("glow", 0.0)]
+	if not _mats.has(key):
+		var m := ShaderMaterial.new()
+		m.shader = MODEL
+		for k in ["paint", "paint2", "tint"]:
+			m.set_shader_parameter(k, o.get(k, Color.WHITE))
+		m.set_shader_parameter("glow", o.get("glow", 0.0))
+		m.set_shader_parameter("detail", Tex.detail())
+		m.set_shader_parameter("lit", o.get("lit", 0.0))
+		_mats[key] = m
+	return _mats[key]
+
+## เปิด/ปิดไฟของโมเดล (โคมไฟ เสาไฟ)
+func set_glow(mi: MeshInstance3D, glow: float) -> void:
+	var m := (mi.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+	m.set_shader_parameter("glow", glow)
+	mi.material_override = m
+
+## วางโมเดลเดียวกันหลายตัวในครั้งเดียว (หน้าต่างตึก หญ้า ต้นข้าว) — xs = Array[Transform3D]
+func mdl_many(id: String, xs: Array, o: Dictionary = {}) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = model_mesh(id)
+	mm.instance_count = xs.size()
+	for i in xs.size():
+		mm.set_instance_transform(i, xs[i])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = _model_mat(o)
+	if not o.get("shadow", true):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(mi)
+	return mi
+
+## โปรยของเล็ก ๆ (หญ้า หิน) ในกรอบ x,z — skip = Array[Rect2] ที่ห้ามวาง
+func scatter(id: String, n: int, area: Rect2, seed_: int = 1, smin: float = 0.8, smax: float = 1.3, o: Dictionary = {}, skip: Array = []) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var xs := []
+	for i in n:
+		var p := Vector2(r.randf_range(area.position.x, area.end.x), r.randf_range(area.position.y, area.end.y))
+		if skip.any(func(k): return k.has_point(p)):
+			continue
+		xs.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(smin, smax)), Vector3(p.x, o.get("y", 0.0), p.y)))
+	mdl_many(id, xs, o)
+
+## ตึก: ผนัง + หน้าต่างจริงเรียงเป็นชั้น + บัวระหว่างชั้น + ขอบดาดฟ้า
+func facade(pos: Vector3, sz: Vector3, wall: Color, trim: Color, o: Dictionary = {}) -> void:
+	box(sz, pos + Vector3(0, sz.y * 0.5, 0), mat(Tex.plaster(wall)), o.get("solid", false))
+	var floor_h: float = o.get("floor_h", 1.55)
+	var y0: float = o.get("y0", 0.95)
+	var step: float = o.get("step", 1.5)
+	var nx := int((sz.x - 0.5) / step)
+	var ny := int((sz.y - y0 - 0.2) / floor_h) + 1
+	var plain := []
+	var ac := []
+	var skip: Array = o.get("skip", [])     # ช่วง x (Vector2) ที่ชั้นล่างไม่มีหน้าต่าง (หลังทางเข้า)
+	var front := pos.z + sz.z * 0.5
+	for j in ny:
+		var y := y0 + j * floor_h
+		if y + 0.5 > sz.y:
+			continue
+		for i in nx:
+			var x := pos.x + (i - (nx - 1) * 0.5) * step
+			if skip.any(func(k): return x > k.x and x < k.y and y < k.z):
+				continue
+			var t := Transform3D(Basis.IDENTITY, Vector3(x, pos.y + y, front + 0.01))
+			if j > 0 and (i * 7 + j * 5 + int(absf(pos.x))) % 6 == 0:
+				ac.append(t)
+			else:
+				plain.append(t)
+		# หน้าต่างด้านข้างตึก (เห็นตอนกล้องเลื่อน)
+		for k in int((sz.z - 0.3) / step):
+			for s in [-1.0, 1.0]:
+				plain.append(Transform3D(Basis(Vector3.UP, s * PI * 0.5), Vector3(pos.x + s * (sz.x * 0.5 + 0.01), pos.y + y, pos.z + (k - (int((sz.z - 0.3) / step) - 1) * 0.5) * step)))
+		if j > 0:
+			box(Vector3(sz.x + 0.08, 0.07, sz.z + 0.08), Vector3(pos.x, pos.y + y - 0.72, pos.z), flat(wall.lightened(0.35)), false)
+	var w := {"paint": wall.darkened(0.25), "lit": o.get("lit", 0.0)}
+	if plain.size():
+		mdl_many("window", plain, w)
+	if ac.size():
+		mdl_many("window_ac", ac, w)
+	box(Vector3(sz.x + 0.24, 0.32, sz.z + 0.24), pos + Vector3(0, sz.y + 0.1, 0), flat(trim), false)
+	box(Vector3(sz.x + 0.1, 0.4, 0.06), Vector3(pos.x, pos.y + 0.2, front + 0.03), flat(wall.darkened(0.16)), false)
 
 ## สไปรต์ตั้งตรง (ต้นไม้ โคมไฟ หมอน) — ฐานอยู่ที่ pos
 func prop(t: Texture2D, pos: Vector3, px: float = 0.03, billboard: bool = false) -> Sprite3D:
@@ -231,7 +445,26 @@ func prop(t: Texture2D, pos: Vector3, px: float = 0.03, billboard: bool = false)
 		s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	s.position = pos
 	world.add_child(s)
+	_finish_prop.call_deferred(s)
 	return s
+
+## ใส่ shader ของสไปรต์ หลังฉากลูกตั้งค่าเสร็จ (ข้ามตัวที่ไม่รับแสงหรือหันตามกล้อง)
+func _finish_prop(s: Sprite3D) -> void:
+	if is_instance_valid(s) and s.shaded and s.billboard == BaseMaterial3D.BILLBOARD_DISABLED:
+		lit_sprite(s)
+
+static func lit_sprite(s: Sprite3D, round_k: float = 0.55) -> void:
+	var m := ShaderMaterial.new()
+	m.shader = SPRITE
+	m.set_shader_parameter("round_k", round_k)
+	m.set_shader_parameter("world_px", s.pixel_size)
+	var sync := func():
+		if s.texture:
+			m.set_shader_parameter("tex", s.texture)
+			m.set_shader_parameter("px_size", s.texture.get_size())
+	sync.call()
+	s.texture_changed.connect(sync)
+	s.material_override = m
 
 func omni(pos: Vector3, c: Color, energy: float, rng: float, shadow: bool = false) -> OmniLight3D:
 	var l := OmniLight3D.new()
@@ -570,7 +803,7 @@ func _update_tags() -> void:
 		if is_instance_valid(s):
 			var sp := world_to_screen(s.get_meta("pos"))
 			s.reset_size()
-			s.position = sp - Vector2(s.size.x * 0.5, s.size.y)
+			s.position = (sp - Vector2(s.size.x * 0.5, s.size.y * (0.5 if s.has_meta("mid") else 1.0))).round()
 			s.visible = not cam.is_position_behind(s.get_meta("pos"))
 	if player == null:
 		return
@@ -642,6 +875,7 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	UI.modal(back)
 	add_child(back)
 	var cc := FitCenter.new()
 	back.add_child(cc)
@@ -651,7 +885,7 @@ func popup(title: String, body: Control, buttons: Array = ["ปิด"], width: 
 	var v := UI.vbox(12)
 	p.add_child(v)
 	if title != "":
-		v.add_child(UI.title(title, 26, UI.GOLD))
+		v.add_child(UI.heading(title, 26))
 	v.add_child(body)
 	var row := UI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_END

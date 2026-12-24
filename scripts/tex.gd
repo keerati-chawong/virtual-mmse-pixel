@@ -5,6 +5,9 @@ extends RefCounted
 static func _c(key: String, maker: Callable) -> ImageTexture:
 	return Px.cached("tex_" + key, maker)
 
+static func detail() -> ImageTexture:
+	return _c("detail", func(): return Tiles.detail())
+
 static func _rng(s: int) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = s
@@ -15,73 +18,19 @@ static func _rng(s: int) -> RandomNumberGenerator:
 # พื้นผิวปูซ้ำ (triplanar)
 # ============================================================
 static func floor_wood() -> ImageTexture:
-	return _c("floor_wood", func():
-		var img := Px.blank(64, 64)
-		var rng := _rng(11)
-		var tones := [Color("c99a70"), Color("bf8f64"), Color("cfa57c"), Color("b9895f")]
-		for row in 8:
-			var y := row * 8
-			var off := (row * 23) % 64
-			var segs := [0, 40]
-			for si in segs.size():
-				var x0: int = (segs[si] + off) % 64
-				var base: Color = tones[(row + si) % tones.size()]
-				for x in 40 if si == 0 else 24:
-					for yy in 7:
-						Px.p(img, (x0 + x) % 64, y + yy, base)
-				Px.r(img, x0 % 64, y, 1, 7, base.darkened(0.25))
-			Px.r(img, 0, y + 7, 64, 1, Color("94653f"))
-			Px.r(img, 0, y, 64, 1, Color("d8b48c"))
-		# ลายไม้
-		for i in 40:
-			var x := rng.randi_range(0, 63)
-			var y := rng.randi_range(0, 63)
-			if y % 8 != 7 and y % 8 != 0:
-				Px.r(img, x, y, rng.randi_range(2, 6), 1, img.get_pixel(x, y).darkened(0.1))
-		Px.noise(img, 0, 0, 64, 64, 0.03, 0.25, 3)
-		return img)
+	return _c("floor_wood", func(): return Tiles.floor_wood())
 
 static func floor_tile(a: Color = Color("e9eef2"), b: Color = Color("dfe6ec")) -> ImageTexture:
-	return _c("tile_%s_%s" % [a.to_html(), b.to_html()], func():
-		var img := Px.blank(32, 32)
-		img.fill(a)
-		Px.r(img, 16, 0, 16, 16, b)
-		Px.r(img, 0, 16, 16, 16, b)
-		Px.r(img, 0, 0, 32, 1, a.darkened(0.12)); Px.r(img, 0, 16, 32, 1, a.darkened(0.12))
-		Px.r(img, 0, 0, 1, 32, a.darkened(0.12)); Px.r(img, 16, 0, 1, 32, a.darkened(0.12))
-		Px.noise(img, 0, 0, 32, 32, 0.02, 0.3, 5)
-		return img)
+	return _c("tile_%s_%s" % [a.to_html(), b.to_html()], func(): return Tiles.floor_tile(a, b))
 
 static func wall(base: Color = Color("f2e8d8")) -> ImageTexture:
-	return _c("wall_" + base.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(base)
-		for x in [0, 8, 16, 24]:
-			Px.r(img, x, 0, 1, 32, base.darkened(0.04))
-			Px.r(img, x + 4, 0, 1, 32, base.lightened(0.05))
-		for i in 6:
-			Px.p(img, 3 + i * 5, (i * 11) % 32, base.darkened(0.08))
-		Px.noise(img, 0, 0, 32, 32, 0.015, 0.3, 9)
-		return img)
+	return _c("wall_" + base.to_html(), func(): return Tiles.wall(base))
 
 static func plaster(base: Color) -> ImageTexture:
-	return _c("plaster_" + base.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(base)
-		Px.noise(img, 0, 0, 32, 32, 0.04, 0.35, 21)
-		return img)
+	return _c("plaster_" + base.to_html(), func(): return Tiles.plaster(base))
 
 static func wood(base: Color = Color("9a6a42")) -> ImageTexture:
-	return _c("wood_" + base.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(base)
-		var rng := _rng(7)
-		for i in 26:
-			var y := rng.randi_range(0, 31)
-			Px.r(img, rng.randi_range(0, 28), y, rng.randi_range(3, 10), 1, base.darkened(0.12))
-		for i in 10:
-			Px.r(img, rng.randi_range(0, 28), rng.randi_range(0, 31), rng.randi_range(2, 5), 1, base.lightened(0.1))
-		return img)
+	return _c("wood_" + base.to_html(), func(): return Tiles.wood(base))
 
 static func fabric(a: Color, b: Color, check: int = 4) -> ImageTexture:
 	return _c("fab_%s_%s_%d" % [a.to_html(), b.to_html(), check], func():
@@ -99,58 +48,19 @@ static func fabric(a: Color, b: Color, check: int = 4) -> ImageTexture:
 		return img)
 
 static func sheet() -> ImageTexture:
-	return _c("sheet", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("f4f7fb"))
-		for i in 5:
-			Px.r(img, 2 + i * 6, 0, 1, 32, Color("dde6f0"))
-		Px.noise(img, 0, 0, 32, 32, 0.02, 0.2, 4)
-		return img)
+	return _c("sheet", func(): return Tiles.sheet())
 
 static func grass() -> ImageTexture:
-	return _c("grass", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("8cc268"))
-		var rng := _rng(5)
-		for i in 70:
-			var x := rng.randi_range(0, 31)
-			var y := rng.randi_range(0, 31)
-			Px.p(img, x, y, Color("a5d47c") if i % 2 == 0 else Color("77ad57"))
-			Px.p(img, x, y - 1, Color("a5d47c"))
-		return img)
+	return _c("grass", func(): return Tiles.grass())
 
 static func asphalt() -> ImageTexture:
-	return _c("asphalt", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("7d8390"))
-		Px.noise(img, 0, 0, 32, 32, 0.06, 0.5, 8)
-		return img)
+	return _c("asphalt", func(): return Tiles.asphalt())
 
 static func paving(a: Color = Color("d9cdb8")) -> ImageTexture:
-	return _c("pave_" + a.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(a)
-		for y in [0, 16]:
-			Px.r(img, 0, y, 32, 1, a.darkened(0.15))
-		for x in [0, 16]:
-			Px.r(img, x, 0, 1, 16, a.darkened(0.15))
-			Px.r(img, (x + 8) % 32, 16, 1, 16, a.darkened(0.15))
-		Px.noise(img, 0, 0, 32, 32, 0.03, 0.3, 2)
-		return img)
+	return _c("pave_" + a.to_html(), func(): return Tiles.paving(a))
 
 static func brick(a: Color = Color("c9765a")) -> ImageTexture:
-	return _c("brick_" + a.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("e6d7c3"))
-		for row in 8:
-			var off := 0 if row % 2 == 0 else 4
-			for col in 4:
-				var x := col * 8 + off
-				Px.r(img, x % 32, row * 4, 7, 3, a.darkened(0.06 * ((row + col) % 3)))
-				if x + 7 > 32:
-					Px.r(img, 0, row * 4, (x + 7) % 32, 3, a)
-		return img)
-
+	return _c("brick_" + a.to_html(), func(): return Tiles.brick(a))
 
 # ============================================================
 # ของแปะผนัง / ของในห้อง
@@ -233,6 +143,30 @@ static func window(night: bool = false, sunset: bool = false) -> ImageTexture:
 		Px.r(img, 0, 0, 48, 2, Color("8a6a4a"))
 		return Px.outline(img, Color("5a4a3a")))
 
+## วิวนอกหน้าต่างห้อง (ไม่มีกรอบ — กรอบกับม่านเป็นโมเดล window_set)
+static func view(night: bool = false) -> ImageTexture:
+	return _c("view_%s" % night, func():
+		var img := Px.blank(40, 37)
+		var top := Color("18204a") if night else Color("7cc0ee")
+		var bot := Color("4a4a86") if night else Color("dff1fb")
+		for y in 37:
+			Px.r(img, 0, y, 40, 1, top.lerp(bot, floorf(y / 4.0) / 9.0))
+		if night:
+			for s in [[5, 5], [13, 9], [30, 4], [36, 12], [22, 6], [9, 15]]:
+				Px.p(img, s[0], s[1], Color("fff6d8"))
+			Px.ell(img, 28, 11, 4, 4, Color("fff0b8")); Px.ell(img, 26, 10, 3, 3, top.lerp(bot, 0.2))
+		else:
+			for c in [[10, 9, 5, 2], [14, 8, 4, 3], [30, 14, 5, 2], [27, 13, 3, 2]]:
+				Px.ell(img, c[0], c[1], c[2], c[3], Color("ffffff"))
+		var b := Color("2a2f5c") if night else Color("9cbcd6")
+		var hs := [12, 17, 9, 20, 13, 16, 10, 15]
+		for i in 8:
+			Px.r(img, i * 5, 37 - hs[i], 5, hs[i], b if i % 2 else b.darkened(0.1))
+			for yy in range(37 - hs[i] + 2, 35, 3):
+				Px.p(img, i * 5 + 1, yy, Color("ffd98a") if night and (i + yy) % 3 else b.lightened(0.25))
+				Px.p(img, i * 5 + 3, yy, Color("ffd98a") if night and (i * yy) % 4 == 1 else b.lightened(0.25))
+		return img)
+
 static func wardrobe_front() -> ImageTexture:
 	return _c("wardrobe", func():
 		var img := Px.blank(38, 66)
@@ -251,7 +185,6 @@ static func wardrobe_front() -> ImageTexture:
 			Px.r(img, 24, y, 9, 1, Color("bfe0f2").lerp(Color("e9f6fd"), (y - 11) / 43.0))
 		Px.line(img, 26, 20, 30, 14, Color(1, 1, 1, 0.9)); Px.line(img, 27, 26, 31, 20, Color(1, 1, 1, 0.7))
 		Px.r(img, 15, 30, 2, 6, Color("e8c46a")); Px.r(img, 21, 30, 2, 6, Color("e8c46a"))
-		Px.noise(img, 0, 0, 38, 66, 0.03, 0.15, 6)
 		return Px.outline(img, Color("4a3020")))
 
 ## ประตู: "bath" ห้องน้ำ · "front" ประตูหน้าห้อง
@@ -274,7 +207,6 @@ static func door(kind: String) -> ImageTexture:
 		else:
 			Px.r(img, 12, 10, 6, 3, Color("e8c46a"))   # ป้ายเลขห้อง
 			Px.ell(img, 15, 18, 1.3, 1.3, Color("2b2733"))   # ตาแมว
-		Px.noise(img, 2, 2, 26, 62, 0.03, 0.2, 3)
 		return Px.outline(img, Color("4a3a30")))
 
 static func rug() -> ImageTexture:
@@ -317,7 +249,6 @@ static func board() -> ImageTexture:
 		var img := Px.blank(30, 20)
 		img.fill(Color("c9a171"))
 		Px.r(img, 1, 1, 28, 18, Color("d8b384"))
-		Px.noise(img, 1, 1, 28, 18, 0.05, 0.4, 13)
 		var notes := [[3, 3, Color("fff28a")], [12, 4, Color("ffc1d1")], [21, 3, Color("b9e6ff")], [5, 11, Color("c8f2b3")], [16, 11, Color("fffaf0")]]
 		for n in notes:
 			Px.r(img, n[0], n[1], 7, 6, n[2])
@@ -546,14 +477,7 @@ static func glass_door() -> ImageTexture:
 		return Px.outline(img, Color("3a4050")))
 
 static func roof(c: Color) -> ImageTexture:
-	return _c("roof_" + c.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(c)
-		for y in range(0, 32, 4):
-			Px.r(img, 0, y, 32, 1, c.darkened(0.18))
-		for x in range(0, 32, 8):
-			Px.r(img, x, 0, 1, 32, c.lightened(0.08))
-		return img)
+	return _c("roof_" + c.to_html(), func(): return Tiles.roof(c))
 
 static func awning(a: Color, b: Color) -> ImageTexture:
 	return _c("awning_%s_%s" % [a.to_html(), b.to_html()], func():
@@ -616,58 +540,19 @@ static func stall_sign(c: Color) -> ImageTexture:
 # ============================================================
 ## ขอบดินด้านข้างของแผ่นฉาก (ให้ดูเป็นไดโอรามาเหมือนห้อง)
 static func soil() -> ImageTexture:
-	return _c("soil", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("8a6446"))
-		var rng := _rng(11)
-		for i in 60:
-			var x := rng.randi_range(0, 31)
-			var y := rng.randi_range(0, 31)
-			Px.p(img, x, y, Color("6f4e36") if i % 3 else Color("a47b58"))
-		for x in 32:
-			Px.p(img, x, 0, Color("5e8e45")); Px.p(img, x, 1, Color("6f4e36"))
-		return img)
+	return _c("soil", func(): return Tiles.soil())
 
 static func dirt() -> ImageTexture:
-	return _c("dirt", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("d1ad7c"))
-		var rng := _rng(21)
-		for i in 50:
-			var x := rng.randi_range(0, 31)
-			var y := rng.randi_range(0, 31)
-			Px.p(img, x, y, Color("b89263") if i % 2 else Color("e2c497"))
-		for i in 6:
-			Px.r(img, rng.randi_range(0, 28), rng.randi_range(0, 30), 3, 1, Color("a98256"))
-		return img)
+	return _c("dirt", func(): return Tiles.dirt())
 
 static func zinc(c: Color = Color("8fa3b4")) -> ImageTexture:
-	return _c("zinc_" + c.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(c)
-		for x in range(0, 32, 4):
-			Px.r(img, x, 0, 1, 32, c.darkened(0.2)); Px.r(img, x + 1, 0, 1, 32, c.lightened(0.18))
-		Px.r(img, 0, 15, 32, 1, c.darkened(0.25))
-		Px.dither(img, 20, 22, 9, 6, Color("b07a50"), 3)   # สนิมนิด ๆ
-		return img)
+	return _c("zinc_" + c.to_html(), func(): return Tiles.zinc(c))
 
 static func planks(c: Color = Color("b98352")) -> ImageTexture:
-	return _c("planks_" + c.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(c)
-		for x in range(0, 32, 8):
-			Px.r(img, x, 0, 1, 32, c.darkened(0.3))
-			Px.r(img, x + 1, 0, 1, 32, c.lightened(0.1))
-		Px.p(img, 4, 6, c.darkened(0.35)); Px.p(img, 12, 21, c.darkened(0.35)); Px.p(img, 27, 12, c.darkened(0.35))
-		return img)
+	return _c("planks_" + c.to_html(), func(): return Tiles.planks(c))
 
 static func concrete(c: Color = Color("c9ccd1")) -> ImageTexture:
-	return _c("concrete_" + c.to_html(), func():
-		var img := Px.blank(32, 32)
-		img.fill(c)
-		Px.noise(img, 0, 0, 32, 32, 0.04, 0.35, 3)
-		Px.r(img, 0, 31, 32, 1, c.darkened(0.12))
-		return img)
+	return _c("concrete_" + c.to_html(), func(): return Tiles.concrete(c))
 
 ## เสาไฟฟ้าคอนกรีตในหมู่บ้าน (มีโคมไฟกิ่ง) — on = เปิดไฟ
 static func power_pole(on: bool) -> ImageTexture:
@@ -756,7 +641,6 @@ static func board_face(c: Color, frame_c: Color) -> ImageTexture:
 	return _c("board_%s_%s" % [c.to_html(), frame_c.to_html()], func():
 		var img := Px.blank(32, 32)
 		img.fill(c)
-		Px.noise(img, 0, 0, 32, 32, 0.025, 0.3, 5)
 		return img)
 
 static func lantern(c: Color = Color("e0453a")) -> ImageTexture:
@@ -942,15 +826,7 @@ static func fence() -> ImageTexture:
 
 ## นาข้าว (ปูซ้ำ)
 static func paddy() -> ImageTexture:
-	return _c("paddy", func():
-		var img := Px.blank(32, 32)
-		img.fill(Color("8fcf6a"))
-		for y in range(0, 32, 4):
-			for x in range(0, 32, 2):
-				Px.p(img, x + (y / 4) % 2, y, Color("6fb04f"))
-				Px.p(img, x + (y / 4) % 2, y + 1, Color("a6dd7a"))
-		Px.noise(img, 0, 0, 32, 32, 0.06, 0.25, 9)
-		return img)
+	return _c("paddy", func(): return Tiles.paddy())
 
 ## ผ้าตากบนราว
 static func cloth(c: Color) -> ImageTexture:

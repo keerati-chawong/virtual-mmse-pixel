@@ -47,6 +47,7 @@ func _ready() -> void:
 	sprite.double_sided = true
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	add_child(sprite)
+	Diorama.lit_sprite(sprite, 0.35)
 	shadow = MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(0.62, 0.3)

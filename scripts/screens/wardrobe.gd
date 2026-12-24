@@ -38,6 +38,7 @@ const SLOTS := ["outfit", "hat", "shoes", "acc"]
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	UI.modal(self)
 	look = G.look.duplicate()
 	if Chars.outfit_info(str(look.get("outfit", "nurse"))).get("cat", "work") == "fashion":
 		tab = 1
@@ -55,7 +56,7 @@ func _ready() -> void:
 	# ---------- กระจก/ตัวอย่าง ----------
 	var left := UI.vbox(10)
 	main.add_child(left)
-	left.add_child(UI.title("👗 ตู้เสื้อผ้า", 28, UI.GOLD))
+	left.add_child(UI.heading("👗 ตู้เสื้อผ้า", 28))
 	var mirror := PanelContainer.new()
 	var ms := StyleBoxTexture.new()
 	ms.texture = Px.cached("mirror_bg", func():
@@ -88,7 +89,7 @@ func _ready() -> void:
 	sex_row = UI.hbox(8)
 	sex_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	left.add_child(sex_row)
-	coin_lbl = UI.title("", 22, UI.GOLD)
+	coin_lbl = UI.head("", 20, Color("a8740c"))
 	coin_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(coin_lbl)
 
@@ -101,7 +102,7 @@ func _ready() -> void:
 	# แท็บ 1: ชุด + ของแต่งตัว (เลื่อนขึ้นลงได้ถ้ายาวเกินจอ)
 	clothes_scroll = ScrollContainer.new()
 	clothes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	clothes_scroll.custom_minimum_size.y = Touch.list_h(530, 165)
+	clothes_scroll.custom_minimum_size.y = Touch.list_h(496, 165)
 	right.add_child(clothes_scroll)
 	tab_clothes = UI.vbox(5)
 	tab_clothes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,7 +114,8 @@ func _ready() -> void:
 	outfit_row = UI.flow(6)
 	tab_clothes.add_child(outfit_row)
 	bottom_row = UI.hbox(8)
-	tab_clothes.add_child(bottom_row)
+	bottom_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(bottom_row)
 	tab_clothes.add_child(_section("หมวก / ที่คาดผม"))
 	hat_row = UI.flow(6)
 	tab_clothes.add_child(hat_row)
@@ -136,6 +138,7 @@ func _ready() -> void:
 	tab_clothes.add_child(sa)
 	# แท็บ 2: หน้าตา
 	tab_face = UI.vbox(5)
+	tab_face.custom_minimum_size.y = Touch.list_h(496, 165)   # สูงเท่าแท็บชุด หน้าต่างไม่กระโดด
 	right.add_child(tab_face)
 	tab_face.add_child(_section("ทรงผม"))
 	hair_row = UI.flow(6)
@@ -210,7 +213,7 @@ func _rebuild() -> void:
 		b.pressed.connect(func(): look.outfit = o.id; _rebuild())
 		outfit_row.add_child(b)
 	UI.clear(bottom_row)
-	bottom_row.visible = not male
+	bottom_row.visible = not male and tab < 2
 	bottom_row.add_child(UI.label("แบบ:", 15, UI.INK_2, true))
 	for bt in [["skirt", "กระโปรง"], ["pants", "กางเกง"]]:
 		var label: String = bt[1]
@@ -361,13 +364,20 @@ func _pic_btn(t: Texture2D, k: float, title: String, sub: String, on: bool, vert
 	v.add_child(tl)
 	if sub != "":
 		var sl := UI.label(sub, 12, UI.MUTED)
+		sl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(sl)
 	h.add_child(v)
 	var m := UI.margin(h, 4 if vertical else 6)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(m)
-	m.resized.connect(func(): b.custom_minimum_size.y = m.size.y; b.custom_minimum_size.x = maxf(b.custom_minimum_size.x, m.size.x))
+	# ปุ่มกว้างพอดีชื่อ แล้วเนื้อหาอยู่กลางปุ่ม
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fit := func():
+		var need := m.get_combined_minimum_size()
+		b.custom_minimum_size = Vector2(maxf(b.custom_minimum_size.x, need.x), need.y)
+	m.minimum_size_changed.connect(fit)
+	fit.call_deferred()
 	b.mouse_entered.connect(func(): S.play("hover"))
 	b.pressed.connect(func(): S.play("click"))
 	return b

@@ -42,7 +42,7 @@ func _ready() -> void:
 	right.add_child(rv)
 	day_label = UI.label("", 14, UI.MUTED, true)
 	rv.add_child(day_label)
-	time_label = UI.title("", 30, Color.WHITE, UI.BRAND)
+	time_label = UI.head("", 30, UI.INK)
 	rv.add_child(time_label)
 	var mh := UI.hbox(6)
 	mh.add_child(UI.label("พลังใจ", 13, UI.INK_2, true))
@@ -72,12 +72,16 @@ func _ready() -> void:
 	hint.offset_left = 18
 	hint.offset_top = -34
 	add_child(hint)
-	# จอสัมผัสใช้มุมซ้ายล่างเป็นจอย → ซ่อนคำใบ้คีย์บอร์ด
-	hint.visible = not Touch.active
-	Touch.changed.connect(func(): hint.visible = not Touch.active)
 	G.changed.connect(refresh)
 	Prof.coins_changed.connect(refresh)
 	refresh()
+
+
+
+## คำใบ้ปุ่มโชว์เฉพาะตอนเดินได้ (ไม่โผล่หลังกล่องบทสนทนา) · จอสัมผัสใช้มุมนี้เป็นจอย จึงไม่โชว์
+func _process(_d: float) -> void:
+	var cur = G.main.current if G.main else null
+	hint.visible = not Touch.active and (cur == null or not cur.has_method("can_move") or cur.can_move())
 
 
 func refresh() -> void:
