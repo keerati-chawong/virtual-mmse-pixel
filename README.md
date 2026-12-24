@@ -86,7 +86,11 @@
 | `scripts/world/diorama.gd` | ระบบฉาก 2.5D: โลก 3D ความละเอียดต่ำขยายแบบ pixel · กล้อง · แสง · WASD · คลิกเมาส์ · ของที่กดได้ |
 | `scripts/world/walker.gd` | ตัวละคร 2D (Sprite3D) เดินในโลก 3D |
 | `scripts/world/diorama.gd` → `sway / drift / peck / wander / smoke / leaves / backdrop` | ตัวช่วยทำให้ฉากมีชีวิต (ต้นไม้ไหว รถ/เมฆ/นกเคลื่อนที่ ไก่จิก คนเดินไปมา ควัน ใบไม้ร่วง ฉากหลังไกล) |
-| `scripts/world/post.gdshader` | เอฟเฟกต์ภาพ: เบลอขอบบนล่าง (tilt-shift) ขอบมืด |
+| `scripts/tiles.gd` | ลายพื้นผิวปูซ้ำ (หญ้า ไม้ กระเบื้อง ผนัง) วาดเป็นกลุ่มพิกเซล 24 พิกเซลต่อเมตร |
+| `assets/shaders/` | เชดเดอร์: พื้นผิวกล่อง/พื้น (`surface`) โมเดล (`model`) ตัวละคร (`sprite`) น้ำ (`water`) เงาตามซอกและขอบวัตถุ (`screen_fx`) วงล้อย่างหมู (`grill_ring`) |
+| `assets/models/` · `tools/blender/` | โมเดล 3D ทั้งหมด (.glb) สร้างจาก `tools/blender/build_models.py` · **กติกาภาพและที่มา: `tools/blender/ART_NOTES.md`** |
+| `scripts/world/backdrop.gd` · `grill_table.gd` | ฉาก 3D ของหน้าแรก/ตอนเดินทาง · โต๊ะหมูกะทะ |
+| `scripts/world/post.gdshader` | ปรับสีขั้นสุดท้าย: เงาอมม่วงฟ้า แสงอมอุ่น ขอบมืดบาง ๆ |
 | `scripts/world/dorm.gd` | หอพัก (เช้า/กลางคืน) |
 | `scripts/world/outside.gd` | หน้าโรงพยาบาล / ชุมชน / คณะ + เลือกความยาก/สุ่มเคส MMSE + ตอนเย็นเพื่อนมาชวน |
 | `scripts/world/assess.gd` | ฉากประเมิน MMSE (หอผู้ป่วย / ใต้ถุนบ้าน) ถามทีละข้อ ให้คะแนน แปลผล สรุปผล |
@@ -106,7 +110,7 @@
 | `scripts/screens/title.gd` · `dayend.gd` | หน้าแรก · สรุปวัน |
 | `scripts/dialog.gd` · `hud.gd` · `ui.gd` · `px.gd` · `sfx.gd` | กล่องบทสนทนา · แถบเควส/เวลา · ธีม UI · ตัวช่วยวาด pixel · เสียง 8-bit |
 | `tools/keytest.gd` | ทดสอบปุ่ม WASD/Space และคลิกเมาส์อัตโนมัติ: `Godot --path . -- --keytest` |
-| `tools/preview.gd` | ถ่ายภาพฉากเดียว + ขอบซ้าย/ขวาสุดไว้ตรวจขอบแมพ: `Godot --path . -- --preview <dir> outside\|market\|dorm\|hall\|cinema\|park [hospital\|community\|faculty]` |
+| `tools/preview.gd` | ถ่ายภาพฉากเดียว + ขอบซ้าย/ขวาสุดไว้ตรวจขอบแมพ: `Godot --path . -- --preview <dir> outside\|market\|dorm\|hall\|cinema\|park\|title\|grill\|travel\|gallery [hospital\|community\|faculty]` |
 | `tools/mmse_test.gd` | เล่นช่วงประเมิน MMSE อัตโนมัติ + ถ่ายภาพ: `Godot --path . -- --mmse <dir> [--place hospital\|community] [--diff easy\|medium\|hard] [--mode full\|orient] [--miss N] [--male]` |
 | `tools/shots.gd` | เล่นอัตโนมัติทั้งวัน + ถ่ายภาพหน้าจอ: `Godot --path . -- --shots <dir> [--route grill\|grab\|market\|movie\|park\|park_solo] [--place hospital\|community\|faculty]` |
 

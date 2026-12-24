@@ -141,6 +141,7 @@ func _screen_fx() -> void:
 	mi.mesh = q
 	fx = ShaderMaterial.new()
 	fx.shader = preload("res://assets/shaders/screen_fx.gdshader")
+	fx.set_shader_parameter("taps", 8 if Touch.active else 14)
 	fx.render_priority = -100   # วาดก่อนควัน/แสง/ป้ายโปร่งใสอื่น ๆ
 	mi.material_override = fx
 	mi.extra_cull_margin = 16384.0

@@ -19,7 +19,7 @@ func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 50)
 	env.background_color = Color("0e0c18")
 	env.ambient_light_color = Color("d0c0e0")
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = 0.62
 	sun.light_energy = 0.0
 	cam_offset = Vector3(0, 3.6, 12.5)
 	cam_clamp = Rect2(-2.0, 0.6, 4.0, 1.0)
@@ -134,7 +134,7 @@ func on_item(id: String) -> void:
 	var td := create_tween().set_parallel(true)
 	for l in house_lights:
 		td.tween_property(l, "light_energy", 0.05, 1.2)
-	td.tween_property(env, "ambient_light_energy", 0.12, 1.2)
+	td.tween_property(env, "ambient_light_energy", 0.18, 1.2)
 	td.tween_property(screen.material_override, "albedo_color", Color(1.4, 1.4, 1.4), 1.2)
 	td.tween_property(screen_light, "light_energy", 1.4, 1.2)
 	await td.finished
@@ -153,7 +153,7 @@ func on_item(id: String) -> void:
 	var tu := create_tween().set_parallel(true)
 	for l in house_lights:
 		tu.tween_property(l, "light_energy", 0.9, 1.0)
-	tu.tween_property(env, "ambient_light_energy", 0.45, 1.0)
+	tu.tween_property(env, "ambient_light_energy", 0.62, 1.0)
 	tu.tween_property(screen_light, "light_energy", 0.0, 1.0)
 	await tu.finished
 	unlock()

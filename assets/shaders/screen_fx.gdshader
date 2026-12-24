@@ -4,6 +4,7 @@ render_mode unshaded, depth_draw_never, depth_test_disabled, cull_disabled, shad
 uniform sampler2D screen : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float ao_strength = 0.75;
+uniform int taps = 14;               // จำนวนจุดที่เช็คเงา (จอสัมผัสใช้น้อยลง เครื่องจะได้ลื่น)
 uniform float ao_radius = 0.42;
 uniform float edge_strength = 0.42;
 uniform float dof = 0.8;            // พิกเซลเบลอสูงสุด (ทีมขอให้ฟุ้งน้อย)
@@ -55,15 +56,15 @@ void fragment() {
 		n = n.z < 0.0 ? -n : n;
 		float r = ao_radius * PROJECTION_MATRIX[1][1] * 0.5 / dist;
 		float occ = 0.0;
-		for (int i = 0; i < 14; i++) {
+		for (int i = 0; i < taps; i++) {
 			float an = float(i) * 2.399;
-			float rr = (float(i) + 0.8) / 14.0;
+			float rr = (float(i) + 0.8) / float(taps);
 			vec2 o = vec2(cos(an) * VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, sin(an)) * r * rr;
 			vec3 v = vpos(uv + o, ip) - p;
 			float l = length(v);
 			occ += max(0.0, dot(v / max(l, 0.001), n) - 0.12) * (1.0 - smoothstep(ao_radius * 0.6, ao_radius * 1.4, l));
 		}
-		occ = clamp(occ / 14.0 * 2.8, 0.0, 1.0);
+		occ = clamp(occ / float(taps) * 2.8, 0.0, 1.0);
 		occ = mix(occ, floor(occ * 5.0 + 0.5) / 5.0, 0.7) * ao_strength;   // เงาเป็นขั้น ไม่เป็นจุดฟุ้ง
 		c *= mix(vec3(1.0), vec3(0.50, 0.42, 0.54), occ);
 
