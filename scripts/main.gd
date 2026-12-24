@@ -11,6 +11,11 @@ const SCREENS := {
 	"cinema": "res://scripts/world/cinema.gd",
 	"park": "res://scripts/world/park.gd",
 	"market": "res://scripts/world/market.gd",
+	"tarot": "res://scripts/world/tarot.gd",
+	"night_movie": "res://scripts/world/night_movie.gd",
+	"night_game": "res://scripts/world/night_game.gd",
+	"night_review": "res://scripts/world/night_review.gd",
+	"night_dream": "res://scripts/world/night_dream.gd",
 	"grill": "res://scripts/screens/grill.gd",
 	"dayend": "res://scripts/screens/dayend.gd",
 }
@@ -87,6 +92,12 @@ func _ready() -> void:
 		var pv = load("res://tools/preview.gd").new()
 		add_child(pv)
 		pv.run.call_deferred(self, args[i + 1], args[i + 2], args[i + 3] if args.size() > i + 3 else "")
+		return
+	if args.has("--scene"):
+		var si := args.find("--scene")
+		var ns = load("res://tools/new_scenes.gd").new()
+		add_child(ns)
+		ns.run.call_deferred(self, args[si + 1], args[si + 2], args[si + 3] if args.size() > si + 3 else "")
 		return
 	if args.has("--mmse"):
 		var mt = load("res://tools/mmse_test.gd").new()

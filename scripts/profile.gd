@@ -35,6 +35,9 @@ const ACH := [
 	{"id": "all_diff", "icon": "👑", "t": "ครบทุกระดับ", "desc": "ประเมินเต็มชุดจบครบทั้งระดับง่าย ปานกลาง และยาก", "reward": {"item": "outfit:scrub_gold"}},
 	{"id": "grill_king", "icon": "🐷", "t": "ราชาหมูกะทะ", "desc": "ชนะเพื่อนในมินิเกมย่างหมูกะทะ", "reward": {"coins": 20}},
 	{"id": "foodie", "icon": "🏮", "t": "นักชิมตลาดกัง", "desc": "ซื้อของกินที่ตลาดกังไนท์ครบ 3 อย่างในคืนเดียว", "reward": {"coins": 15}},
+	{"id": "fortune", "icon": "🔮", "t": "เปิดไพ่ใบแรก", "desc": "ดูดวงที่ร้านไพ่ทาโรต์ในตลาดกังไนท์", "reward": {"coins": 10}},
+	{"id": "foreseen", "icon": "🌟", "t": "รู้ก่อนใคร", "desc": "เจออีเว้นที่ไพ่ทาโรต์ทำนายไว้ครบ 5 ครั้ง", "reward": {"coins": 30}},
+	{"id": "sheep", "icon": "🐑", "t": "หลับสนิทศิษย์นับแกะ", "desc": "นับแกะก่อนนอนได้ครบทุกตัว", "reward": {"coins": 20}},
 	{"id": "shopper", "icon": "🛍", "t": "สายแฟชั่นประจำวอร์ด", "desc": "ซื้อเสื้อผ้าชิ้นแรกจากตู้เสื้อผ้า", "reward": {"coins": 10}},
 ]
 
@@ -45,6 +48,9 @@ const COIN_RULES := {
 	"community_bonus": 10, # โบนัสเมื่อประเมินในชุมชน
 	"grill_win": 15,       # ชนะมินิเกมหมูกะทะ
 	"grill_play": 5,       # เล่นมินิเกมหมูกะทะจบ
+	"night_best": 5,       # ทำคะแนนดีในมินิเกมตอนกลับห้อง (เกมละครั้งต่อคืน)
+	"review_per": 1,       # ทวนเคส ตอบถูกข้อละ (คืนละครั้ง)
+	"lucky": 25,           # อีเว้นโชคลาภ (กงล้อโชคชะตา)
 }
 
 var data := {}
@@ -206,4 +212,6 @@ func coins_for_run(info: Dictionary) -> int:
 		base += int(COIN_RULES.full_bonus)
 		if info.setting == "comm":
 			base += int(COIN_RULES.community_bonus)
+	if G.flag("teacher"):   # อีเว้น “อาจารย์มานิเทศ” วันนี้
+		base = int(base * 1.5)
 	return int(round(base * float(D.diff_of(info.diff).coin_x)))

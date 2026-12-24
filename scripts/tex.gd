@@ -974,6 +974,23 @@ static func umbrella(a: Color, b: Color) -> ImageTexture:
 		return Px.outline(img, Color("3a2a20")))
 
 ## ดอกไม้กระถาง/แปลงดอกไม้เล็ก ๆ
+## ร่มถือ (กางอยู่เหนือหัว)
+static func hand_umbrella() -> ImageTexture:
+	return _c("hand_umbrella", func():
+		var img := Px.blank(30, 24)
+		var c := Color("4aa3e0")
+		for y in 11:
+			for x in 30:
+				var nx := (x + 0.5 - 15.0) / 14.5
+				var ny := (y + 0.5 - 11.0) / 10.5
+				if nx * nx + ny * ny <= 1.0:
+					Px.p(img, x, y, c if int((x + 3) / 6) % 2 else Color("fbfbf7"))
+		for i in 5:
+			Px.r(img, 2 + i * 6, 10, 3, 1, Color(0, 0, 0, 0))
+		Px.r(img, 15, 0, 1, 2, Color("e8b84a"))
+		Px.r(img, 15, 11, 1, 13, Color("6a4a30"))
+		return Px.outline(img, Color("1d3a5a")))
+
 static func flowers(c: Color = Color("e86a8a")) -> ImageTexture:
 	return _c("flowers_" + c.to_html(), func():
 		var img := Px.blank(18, 10)

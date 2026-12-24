@@ -55,10 +55,15 @@ func _ready() -> void:
 		lines += "\n🔥 แข่งย่างหมูกะทะ: [b]%d คะแนน[/b] %s (สถิติดีที่สุด %d)" % [g.score[0], "— ชนะ! 🏆" if g.win else "", G.grill_best]
 	if G.flags.has("market"):
 		lines += "\n🏮 ซื้อของ %d อย่าง%s" % [G.flags.market.size(), " (มีหมูปิ้งฝากเอยด้วย 💕)" if G.flags.market.has("moo_ping") else ""]
+	if G.flags.has("sheep"):
+		lines += "\n🐑 นับแกะก่อนนอนได้ [b]%d ตัว[/b]" % G.flags.sheep
 	lines += "\n💗 พลังใจ: [b]%d / 100[/b]" % G.mood
 	info.add_child(UI.rich(lines, 18))
 	var next_q: Dictionary = G.PLACES[G.WEEK[G.day % 7]]
 	v.add_child(UI.rich("พรุ่งนี้ (วัน%s): %s %s" % [G.weekday(G.day + 1), next_q.icon, next_q.task], 16, UI.MUTED))
+	var seen := Fate.upcoming(G.day + 1)
+	if seen:
+		v.add_child(UI.rich("🔮 " + "\n🔮 ".join(seen.slice(0, 3)), 16, UI.LILAC))
 	var row := UI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(UI.btn("กลับหน้าแรก", func():
