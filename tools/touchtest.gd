@@ -4,6 +4,8 @@ extends Node
 
 var main: Node
 var fails := 0
+## Safari บน iPad/iPhone ให้เลขนิ้วเป็นเลขใหญ่/ติดลบ ไม่ได้เริ่มที่ 0 — ทดสอบด้วย --ios-ids
+var id0 := -1373465412 if OS.get_cmdline_user_args().has("--ios-ids") else 0
 
 func run(m: Node, dir: String) -> void:
 	main = m
@@ -105,14 +107,14 @@ func _win(p: Vector2) -> Vector2:
 
 func touch(i: int, p: Vector2, down: bool) -> void:
 	var e := InputEventScreenTouch.new()
-	e.index = i
+	e.index = id0 + i
 	e.position = _win(p)
 	e.pressed = down
 	Input.parse_input_event(e)
 
 func drag(i: int, p: Vector2) -> void:
 	var e := InputEventScreenDrag.new()
-	e.index = i
+	e.index = id0 + i
 	e.position = _win(p)
 	Input.parse_input_event(e)
 
