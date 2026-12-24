@@ -76,7 +76,7 @@ func _ready() -> void:
 		start_btn.disabled = true
 		start_btn.text = "กำลังโหลดความคืบหน้า…"
 		Acc.changed.connect(func(): G.main.go("title", {}, 0.1), CONNECT_ONE_SHOT)
-	if Acc.needs_login():
+	if Acc.needs_login() and not Acc.resuming:
 		_open_login()
 
 
@@ -113,7 +113,7 @@ func _account_bar() -> void:
 	add_child(bar)
 	var who := "🎓 " + Acc.display_name()
 	if Acc.mode == "local":
-		who += " (ทดลอง)"
+		who += " (เฉพาะเครื่องนี้)"
 	bar.add_child(UI.chip(who, Color.WHITE, UI.INK, 16))
 	if Acc.logged_in():
 		var out := UI.btn("ออกจากระบบ", Callable(), "", 14)

@@ -64,9 +64,13 @@ func _ready() -> void:
 	if Acc.online():
 		note = "ข้อมูลบัญชีและความคืบหน้าเก็บใน Google Sheet ของทีม เล่นต่อเครื่องอื่นได้\n" + note
 	else:
-		note = "[color=#d9822b][b]โหมดทดลอง:[/b] ยังไม่ได้เชื่อม Google Sheet บัญชีเก็บไว้ในเครื่องนี้เท่านั้น[/color]\n" + note
+		note = "[color=#d9822b][b]ตอนนี้บัญชีเก็บไว้ในเบราว์เซอร์นี้เท่านั้น[/b] ยังเล่นต่อเครื่องอื่นไม่ได้ และจะหายถ้าล้างข้อมูลเบราว์เซอร์[/color]\n" + note
 	v.add_child(UI.rich(note, 14, UI.MUTED))
-	_set_tab("register" if Acc.last_nick == "" else "login")
+	_set_tab("register" if Acc.last_nick == "" or Acc.notice != "" else "login")
+	if Acc.notice != "":
+		nick.text = ""
+		_say(Acc.notice)
+		Acc.notice = ""
 
 
 func _set_tab(t: String) -> void:
@@ -91,7 +95,7 @@ func _set_tab(t: String) -> void:
 		for f in Acc.extra_fields():
 			_extra(f)
 	carry = null
-	var old := Acc.guest_summary() if t == "register" else ""
+	var old: String = Acc.carry_source().label if t == "register" else ""
 	if old != "":
 		carry = _check("ใช้ความคืบหน้าเดิมในเครื่องนี้ต่อ (%s)" % old)
 	remember = _check("จำฉันไว้ในเครื่องนี้ (ไม่ต้องติ๊กถ้าใช้เครื่องร่วมกับคนอื่น)")

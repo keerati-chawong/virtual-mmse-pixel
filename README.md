@@ -107,7 +107,8 @@
 | `scripts/mmse/parts.gd` · `run.gd` (autoload `M`) | พฤติกรรมผู้ป่วย (สุ่มคำตอบตามความยาก) · สถานะรอบประเมิน |
 | `scripts/profile.gd` (autoload `Prof`) | เหรียญ ราคาเสื้อผ้า (`PRICES`) Achievement (`ACH`) วิธีได้เหรียญ (`COIN_RULES`) |
 | `scripts/account.gd` (autoload `Acc`) · `scripts/screens/login.gd` | ล็อกอินด้วยชื่อ + PIN เก็บลง Google Sheet · แยกเซฟตามผู้เล่น · ส่งความคืบหน้าและผล MMSE ขึ้นชีต |
-| `data/login_config.json` | URL ของ Apps Script · เปิด/ปิดเล่นโดยไม่ล็อกอิน · ความยาว PIN · ช่องที่ให้กรอกเพิ่มตอนสมัคร |
+| `docs/login-url.txt` | **วาง URL ของ Apps Script ที่นี่** เว็บเชื่อม Google Sheet ทันทีโดยไม่ต้อง export ใหม่ |
+| `data/login_config.json` | URL สำรองสำหรับเวอร์ชันบนคอม · เปิด/ปิดเล่นโดยไม่ล็อกอิน · ความยาว PIN · ช่องที่ให้กรอกเพิ่มตอนสมัคร |
 | `server/google-sheet/` | สคริปต์ฝั่ง Google Sheet (`Code.gs`) + **วิธีติดตั้ง** (`README.md`) |
 | `tools/login_test.gd` | ทดสอบล็อกอินอัตโนมัติ: `Godot --path . -- --logintest <dir> [--login-url <url>]` |
 | `scripts/screens/achievements.gd` | หน้ารวม Achievement + การ์ดเด้งตอนปลดล็อก |

@@ -82,8 +82,48 @@ func run(m: Node, d: String) -> void:
 	Acc.meta = {}
 	ok("เริ่มใหม่ถูกส่งขึ้นด้วย", await Acc.login(id, "1234") == "" and G.day == 1 and Prof.coins() == 50)
 	ok("ชื่อซ้ำสมัครไม่ได้", (await Acc.register(id, "5555")).contains("มีคนใช้แล้ว"))
+	if Acc.online():
+		await _test_migrate()
 	print("LOGINTEST DONE bad=%d" % bad)
 	get_tree().quit(1 if bad else 0)
+
+
+## สมัครไว้ก่อนเชื่อมชีต → พอใส่ URL แล้วเปิดเกมใหม่ บัญชีต้องย้ายขึ้นชีตเอง
+func _test_migrate() -> void:
+	var url: String = Acc.cfg.script_url
+	var names := ["ก่อนชีต%d" % (randi() % 100000), "ชื่อซ้ำ%d" % (randi() % 100000)]
+	await Acc.logout()
+	await Acc.register(names[1], "7777")      # คนอื่นใช้ชื่อนี้ในชีตไปแล้ว
+	await Acc.logout()
+	for i in 2:
+		Acc.cfg.script_url = ""
+		ok("สมัครแบบเฉพาะเครื่อง %d" % i, await Acc.register(names[i], "2468") == "" and Acc.mode == "local")
+		G.day = 5
+		G.save()
+		Prof.add_coins(30)
+		Acc.cfg.script_url = "http://127.0.0.1:9/exec"
+		Acc._load_session()
+		await Acc._migrate()
+		ok("ต่อเน็ตไม่ได้ ยังเล่นบัญชีเดิมได้ %d" % i, Acc.mode == "local" and G.day == 5)
+		Acc.cfg.script_url = url
+		await Acc._migrate()
+		if i == 0:
+			ok("ย้ายขึ้นชีตเอง", Acc.mode == "online" and Acc.display_name() == names[0] and G.day == 5 and Prof.coins() == 80)
+			await until(func(): return not Acc._meta().dirty and not Acc._syncing, 25.0)
+			await Acc.logout()
+			ok("ล็อกอินซ้ำหลังย้าย", await Acc.login(names[0], "2468") == "" and G.day == 5)
+			await Acc.logout()
+	ok("ชื่อชนกับคนอื่น → ให้สมัครใหม่", Acc.needs_login() and Acc.notice != "")
+	main._show("title", {})
+	await wait(1.0)
+	var p := panel()
+	ok("เอาความคืบหน้าเดิมมาใส่ชื่อใหม่ได้", p != null and p.tab == "register" and p.carry != null and p.carry.text.contains("วันที่ 5 · 🪙 80"))
+	await shot("name_taken")
+	await fill(p, names[1] + "ข", "2468", "2468")
+	await idle(p)
+	ok("ชื่อใหม่ได้ความคืบหน้าเดิม", Acc.mode == "online" and G.day == 5 and Prof.coins() == 80)
+	ok("อ่าน URL จากไฟล์", Acc._find_url("x\n https://script.google.com/a/macros/kkumail.com/s/AK_f-9/exec \n") == "https://script.google.com/a/macros/kkumail.com/s/AK_f-9/exec"
+		and Acc._find_url("https://evil.example/exec /exec") == "")
 
 
 func ok(what: String, cond: bool) -> void:

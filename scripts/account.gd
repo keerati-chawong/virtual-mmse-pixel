@@ -2,7 +2,8 @@ extends Node
 ## บัญชีผู้เล่น (autoload "Acc"): ล็อกอินด้วยชื่อ + PIN เก็บลง Google Sheet ผ่าน Google Apps Script
 ##
 ## ▸ ตั้งค่าที่ res://data/login_config.json
-##     script_url    = URL เว็บแอป Apps Script ที่ลงท้ายด้วย /exec (ว่าง = โหมดทดลอง เก็บบัญชีไว้ในเครื่องนี้เท่านั้น)
+##     script_url    = URL เว็บแอป Apps Script ที่ลงท้ายด้วย /exec (ว่าง = เก็บบัญชีไว้ในเครื่องนี้เท่านั้น)
+##                     บนเว็บ: วาง URL ใน docs/login-url.txt แทนได้เลย ไม่ต้อง export ใหม่ (ใช้ค่านี้ก่อน)
 ##     allow_guest   = ให้กด "เล่นโดยไม่ล็อกอิน" ได้ไหม
 ##     pin_min/max   = ความยาว PIN (ตัวเลข)
 ##     extra_fields  = ช่องที่ให้กรอกเพิ่มตอนสมัคร เช่น รหัสนักศึกษา ชั้นปี (ดูตัวอย่างใน extra_fields_example)
@@ -34,7 +35,7 @@ const ERR_TEXT := {
 }
 
 var cfg := {}
-## mode: "" = ยังไม่ได้เข้า · "online" = บัญชีใน Google Sheet · "local" = บัญชีทดลองในเครื่อง · "guest" = ไม่ล็อกอิน
+## mode: "" = ยังไม่ได้เข้า · "online" = บัญชีใน Google Sheet · "local" = บัญชีเฉพาะเครื่องนี้ · "guest" = ไม่ล็อกอิน
 var mode := ""
 var user := {}          # {id, nickname, extra}
 var pin_hash := ""
@@ -47,6 +48,7 @@ var _syncing := false
 var _sync_again := false
 var _seq := 0           # นับการเซฟ ใช้เช็คว่ามีของใหม่เพิ่มระหว่างกำลังส่งไหม
 var resuming := false   # กำลังดึงความคืบหน้าล่าสุดของคนที่จำไว้
+var notice := ""        # ข้อความที่หน้าล็อกอินต้องบอกตอนเปิด
 
 
 func _ready() -> void:
@@ -67,8 +69,12 @@ func _ready() -> void:
 		mode = "guest"
 		return
 	_load_session()
-	if mode == "online":
-		_resume.call_deferred()
+	if online() and logged_in():
+		resuming = true   # ตั้งก่อนหน้าแรกวาด จะได้รอความคืบหน้าล่าสุด
+		if mode == "online":
+			_resume.call_deferred()
+		else:
+			_migrate.call_deferred()
 
 
 # ---------- ตั้งค่า ----------
@@ -79,8 +85,18 @@ func _load_config() -> void:
 		if typeof(d) == TYPE_DICTIONARY:
 			for k in d:
 				cfg[k] = d[k]
+	if OS.has_feature("web"):
+		var url := _find_url(str(JavaScriptBridge.eval("window.VMMSE_LOGIN_TXT || ''", true)))
+		if url != "":
+			cfg.script_url = url
 	cfg.pin_min = int(cfg.pin_min)
 	cfg.pin_max = int(cfg.pin_max)
+
+## หา URL ของ Apps Script ในข้อความของ docs/login-url.txt (รับเฉพาะ script.google.com หรือเครื่องตัวเองตอนทดสอบ)
+static func _find_url(text: String) -> String:
+	var re := RegEx.create_from_string("https://script\\.google\\.com/[A-Za-z0-9_./-]+/exec|http://127\\.0\\.0\\.1:[0-9]+/exec")
+	var m := re.search(text)
+	return m.get_string() if m else ""
 
 func online() -> bool:
 	return String(cfg.get("script_url", "")).strip_edges() != ""
@@ -106,8 +122,11 @@ func display_name() -> String:
 ## ที่เก็บไฟล์เซฟของผู้ใช้คนนี้ (ไม่ล็อกอิน = ไฟล์เดิม user://save.json)
 func path(file: String) -> String:
 	if logged_in() and user.get("id", "") != "":
-		return "user://u_%s_%s" % [String(user.id).validate_filename(), file]
+		return _prefix(user.id) + file
 	return "user://" + file
+
+func _prefix(id: String) -> String:
+	return "user://u_%s_" % id.validate_filename()
 
 func _load_session() -> void:
 	if not FileAccess.file_exists(SESSION):
@@ -118,8 +137,8 @@ func _load_session() -> void:
 	last_nick = String(d.get("last_nick", ""))
 	meta = d.get("meta", {}) if typeof(d.get("meta")) == TYPE_DICTIONARY else {}
 	var m := String(d.get("mode", ""))
-	# บัญชีทดลองในเครื่อง ใช้ไม่ได้แล้วเมื่อเชื่อม Google Sheet (และกลับกัน) → ให้ล็อกอินใหม่
-	if (m == "online" and online()) or (m == "local" and not online()):
+	# บัญชีเฉพาะเครื่องที่สมัครก่อนเชื่อม Google Sheet → _migrate() ย้ายขึ้นชีตให้
+	if (m == "online" and online()) or m == "local":
 		if typeof(d.get("user")) == TYPE_DICTIONARY and String(d.user.get("id", "")) != "":
 			mode = m
 			user = d.user
@@ -171,15 +190,48 @@ func login(nick: String, pin: String, keep: bool = true) -> String:
 	var h := hash_pin(nick, pin)
 	var r: Dictionary
 	if online():
-		r = await _call({"action": "login", "nickname": nick.strip_edges(), "pin_hash": h})
+		r = await _online_login(nick.strip_edges(), h)
 	else:
 		r = _local_login(nick, h)
 	if not r.get("ok", false):
 		return err_text(r)
-	_start_session(r, h, keep, {})
+	_start_session(r, h, keep, r.get("carry", {}))
 	return ""
 
-## carry = เอาความคืบหน้าที่เคยเล่นแบบไม่ล็อกอินในเครื่องนี้มาใส่บัญชีใหม่
+## ล็อกอินกับ Google Sheet · ถ้าเคยสมัครไว้เฉพาะเครื่องนี้ด้วยชื่อและ PIN เดียวกัน → ย้ายขึ้นชีตให้ด้วย
+func _online_login(nick: String, h: String) -> Dictionary:
+	var r := await _call({"action": "login", "nickname": nick, "pin_hash": h})
+	var old = _local_users().get(nick_key(nick))
+	if typeof(old) != TYPE_DICTIONARY or old.pin_hash != h:
+		return r
+	if r.get("error", "") == "not_found":
+		r = await _call({"action": "register", "nickname": nick, "pin_hash": h, "extra": old.user.get("extra", {})})
+	if r.get("ok", false):
+		if typeof(r.get("progress")) != TYPE_DICTIONARY:
+			r.carry = _read_files(_prefix(old.user.id))
+		_forget_local(nick)
+	return r
+
+## เกมเพิ่งเชื่อม Google Sheet แต่เครื่องนี้ยังล็อกอินด้วยบัญชีเฉพาะเครื่อง
+func _migrate() -> void:
+	var nick := String(user.nickname)
+	var r := await _online_login(nick, pin_hash)
+	resuming = false
+	if r.get("ok", false):
+		G.say("ย้ายบัญชี %s ขึ้น Google Sheet แล้ว" % nick)
+		_start_session(r, pin_hash, true, r.get("carry", {}))
+		return
+	if r.get("error", "") in ["wrong_pin", "locked", "bad_nickname"]:   # ชื่อนี้มีคนอื่นใช้ในชีตแล้ว
+		notice = "ชื่อ “%s” มีคนใช้ใน Google Sheet แล้ว สมัครด้วยชื่ออื่นได้ ความคืบหน้าเดิมยังอยู่" % nick
+		mode = ""
+		user = {}
+		pin_hash = ""
+		_save_session()
+		_reload_game()
+	# ต่อเน็ตไม่ได้ → เล่นด้วยบัญชีเฉพาะเครื่องไปก่อน เปิดเกมครั้งหน้าลองใหม่
+	changed.emit()
+
+## carry = เอาความคืบหน้าเดิมในเครื่องนี้ (carry_source) มาใส่บัญชีใหม่
 func register(nick: String, pin: String, extra: Dictionary = {}, keep: bool = true, carry: bool = false) -> String:
 	var bad := check_input(nick, pin)
 	if bad != "":
@@ -188,7 +240,7 @@ func register(nick: String, pin: String, extra: Dictionary = {}, keep: bool = tr
 		if f.get("required", false) and String(extra.get(f.key, "")).strip_edges() == "":
 			return "กรุณากรอก%s" % f.get("label", f.key)
 	var h := hash_pin(nick, pin)
-	var guest := _read_files("user://") if carry else {}
+	var guest := _read_files(carry_source().prefix) if carry else {}
 	var r: Dictionary
 	if online():
 		r = await _call({"action": "register", "nickname": nick.strip_edges(), "pin_hash": h, "extra": extra})
@@ -247,7 +299,6 @@ func _start_session(r: Dictionary, h: String, keep: bool, carry: Dictionary) -> 
 
 ## เปิดเกมใหม่โดยยังล็อกอินค้างไว้ → ดึงความคืบหน้าล่าสุดมาก่อน เผื่อไปเล่นที่เครื่องอื่นมา
 func _resume() -> void:
-	resuming = true
 	var r := await _call({"action": "login", "nickname": user.nickname, "pin_hash": pin_hash})
 	if r.get("ok", false):
 		if _take_server(r):
@@ -346,13 +397,20 @@ func _push_progress() -> void:
 		_sync_again = false
 		queue_sync()
 
-## ความคืบหน้าที่เคยเล่นไว้แบบไม่ล็อกอินในเครื่องนี้ ("" = ไม่มี)
-func guest_summary() -> String:
-	var g := _read_files("user://")
-	if g.is_empty():
-		return ""
-	var pr: Dictionary = g.get("profile", {})
-	return "วันที่ %d · 🪙 %d" % [maxi(1, _day_of(g)), int(pr.get("coins", 0))]
+## ความคืบหน้าเดิมในเครื่องนี้ที่เอามาใส่บัญชีใหม่ได้: บัญชีเฉพาะเครื่องล่าสุดที่ยังไม่ได้ย้าย หรือที่เล่นแบบไม่ล็อกอิน
+## label "" = ไม่มี
+func carry_source() -> Dictionary:
+	var out := {"prefix": "user://", "label": ""}
+	var who := ""
+	var old = _local_users().get(nick_key(last_nick)) if online() else null
+	if typeof(old) == TYPE_DICTIONARY:
+		out.prefix = _prefix(old.user.id)
+		who = "ของ %s " % old.user.nickname
+	var g := _read_files(out.prefix)
+	if not g.is_empty():
+		var pr: Dictionary = g.get("profile", {})
+		out.label = "%sวันที่ %d · 🪙 %d" % [who, maxi(1, _day_of(g)), int(pr.get("coins", 0))]
+	return out
 
 ## บันทึกผลประเมิน MMSE ลงชีต Results (เฉพาะตอนล็อกอินกับ Google Sheet)
 func log_result(data: Dictionary) -> void:
@@ -366,13 +424,20 @@ func _reload_game() -> void:
 	Prof.coins_changed.emit()
 
 
-# ---------- บัญชีทดลองในเครื่อง (ยังไม่ได้ใส่ script_url) ----------
+# ---------- บัญชีเฉพาะเครื่องนี้ (ยังไม่ได้เชื่อม Google Sheet) ----------
 func _local_users() -> Dictionary:
 	if FileAccess.file_exists(LOCAL_USERS):
 		var d = JSON.parse_string(FileAccess.get_file_as_string(LOCAL_USERS))
 		if typeof(d) == TYPE_DICTIONARY:
 			return d
 	return {}
+
+func _forget_local(nick: String) -> void:
+	var all := _local_users()
+	all.erase(nick_key(nick))
+	var f := FileAccess.open(LOCAL_USERS, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(all))
 
 func _local_register(nick: String, h: String, extra: Dictionary) -> Dictionary:
 	var all := _local_users()
