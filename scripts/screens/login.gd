@@ -35,7 +35,7 @@ func _ready() -> void:
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 560
 	cc.add_child(p)
-	var v := UI.vbox(12)
+	var v := UI.vbox(8 if DisplayServer.is_touchscreen_available() else 12)   # จอมือถือเตี้ย → ชิดกว่า
 	p.add_child(v)
 	v.add_child(UI.title("🔒 เข้าสู่ระบบ", 30, UI.GOLD))
 
@@ -55,10 +55,13 @@ func _ready() -> void:
 	v.add_child(status)
 
 	submit = UI.btn("เข้าสู่ระบบ", _submit, "primary", 22)
-	v.add_child(submit)
+	submit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := UI.hbox(10)
+	row.add_child(submit)
+	v.add_child(row)
 	if Acc.allow_guest():
 		var g := UI.btn("เล่นโดยไม่ล็อกอิน", _guest, "", 16)
-		v.add_child(g)
+		row.add_child(g)
 
 	var note := "ถ้าชื่อซ้ำกับเพื่อน เติมนามสกุลหรือตัวเลขต่อท้ายได้\n[b]อย่าใช้รหัส ATM หรือรหัสผ่านจริงเป็น PIN[/b]"
 	if Acc.online():
