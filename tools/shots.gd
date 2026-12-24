@@ -381,30 +381,31 @@ func _menu(first: int) -> void:
 	await wait(0.3)
 	await shot("night_menu")
 	dlg()._picked.emit(first)
-	await wait(0.3)
-	var dm = cur()
-	match first:
-		0:
-			await pick(0)
-			await wait(2.4)
-			await shot("phone_movie")
-		1:
-			await wait(1.2)
-			for c in dm.get_children():
-				for g in c.find_children("*", "Control", true, false):
-					if g is Fx.PhoneGame:
-						g.auto = true
-			await wait(1.0)
-			await shot("phone_game")
-		2:
-			await until(func(): return dm.pop_depth > 0, 10, "review")
-			await wait(0.4)
-			await shot("review")
-			dm._pop_closed.emit(1)
 	if first != 3:
-		await until(func(): return dlg().visible, 20, "after activity")
+		await screen_is(["night_movie", "night_game", "night_review"][first])
+		cur().auto = true
+		if first == 1:      # มุมเล่นเกมถามก่อนว่าเล่นเกมไหน
+			await until(func(): return dlg()._waiting_choice or cur().game != null, 10, "game menu")
+			if cur().game == null:
+				dlg()._picked.emit(0)
+		await until(func(): return cur().game != null, 10, "minigame")
+		await wait(3.0)
+		await shot(main.current_name)
+		await until(func(): return dlg().visible, 70, "after activity")
 		await skip()
+		if first == 1:      # มุมเล่นเกมให้เลือกเล่นต่อได้ → กลับห้อง
+			cur().auto = false
+			G.goto("dorm", {"mode": "night", "resume": true})
+		await screen_is("dorm")
 		await until(func(): return dlg()._waiting_choice, 10, "night menu 2")
 		dlg()._picked.emit(3)
+	await pick(0)
+	await screen_is("night_dream")
+	cur().auto = true
+	await until(func(): return cur().running, 10, "dream")
+	await wait(4.0)
+	await shot("night_dream")
+	await until(func(): return dlg().visible, 70, "sleep")
+	await skip()
 	await screen_is("dayend")
 	await shot("day_end")

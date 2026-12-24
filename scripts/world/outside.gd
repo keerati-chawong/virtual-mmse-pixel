@@ -7,6 +7,8 @@ var phase := "work"          # work · evening
 var friends: Array[Walker] = []
 var skip_btn: Button
 var lamps: Array = []
+var rain: CPUParticles3D     # มีเฉพาะวันที่ดวงออกว่าฝนตก (ดู scripts/fate.gd)
+var brolly: Sprite3D
 const W := 64.0      # ความกว้างพื้นทั้งฉาก (กว้างกว่ามุมกล้อง จะได้ไม่เห็นขอบแมพ)
 
 
@@ -37,6 +39,8 @@ func build() -> void:
 
 	spawn_player(Vector3(-6.5, 0, 0.6), G.cur_look())
 	player.face("side")
+	if phase == "work" and Fate.event(G.day, "day") == "rain":
+		_rainy()
 	hudc = Hud.new()
 	hud.add_child(hudc)
 	skip_btn = UI.btn("⏭  ข้ามช่วงทำงาน → ตอนเย็น", _skip_work, "warn", 18)
@@ -419,7 +423,164 @@ func after_build() -> void:
 	if G.flag("wrong_outfit"):
 		await dlg.say("ฉัน", "(แอบรู้สึกว่าชุดไม่ค่อยเข้ากับที่นี่เท่าไหร่... ครั้งหน้าเช็คปฏิทินให้ดีกว่านี้)", me, "oh")
 	dlg.close()
+	await _day_event()
 	await _work_card()
+
+
+## ฝนตก: ฟ้าครึ้ม เม็ดฝน น้ำกระเซ็น — ถ้าไพ่ทำนายไว้ก่อน เราจะกางร่มมาด้วย
+func _rainy() -> void:
+	sky(Color("8595a8"))
+	RenderingServer.global_shader_parameter_set("fx_cloud", 0.0)
+	env.ambient_light_color = Color("c4d2e6")
+	env.ambient_light_energy = 0.3
+	sun.light_color = Color("b8c8e0")
+	sun.light_energy = 0.22
+	post.set_shader_parameter("tint", Color(0.86, 0.93, 1.0))
+	rain = CPUParticles3D.new()
+	rain.amount = 260
+	rain.lifetime = 0.9
+	rain.preprocess = 1.0
+	rain.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain.emission_box_extents = Vector3(13, 0.5, 5)
+	rain.direction = Vector3(-0.12, -1, 0)
+	rain.spread = 1.0
+	rain.gravity = Vector3.ZERO
+	rain.initial_velocity_min = 8.5
+	rain.initial_velocity_max = 10.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.035, 0.5)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.86, 0.93, 1.0, 0.55)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	q.material = m
+	rain.mesh = q
+	rain.position = Vector3(0, 7.6, 0)
+	world.add_child(rain)
+	for i in 14:      # วงน้ำกระเพื่อมบนพื้น
+		var p := decal(Tex.click_ring(), Vector3(randf_range(-9, 9), 0.04, randf_range(-1.6, 1.8)), 40)
+		p.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		p.material_override.albedo_color = Color(0.85, 0.93, 1.0, 0.5)
+		var tw := p.create_tween().set_loops()
+		tw.tween_interval(randf_range(0.1, 0.8))
+		tw.tween_property(p, "scale", Vector3.ONE * 1.5, 0.5).from(Vector3.ONE * 0.2)
+		tw.parallel().tween_property(p, "transparency", 1.0, 0.5).from(0.0)
+	if Fate.foretold("day"):
+		brolly = Sprite3D.new()
+		brolly.texture = Tex.hand_umbrella()
+		brolly.pixel_size = 0.042
+		brolly.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		brolly.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		brolly.position = Vector3(0.12, 1.72, 0.06)
+		player.add_child(brolly)
+
+
+func _stop_rain() -> void:
+	if rain:
+		rain.emitting = false
+		post.set_shader_parameter("tint", Color(1.0, 0.98, 0.94))
+	if brolly:
+		brolly.queue_free()
+		brolly = null
+
+
+## คนเดินเข้ามาหาเรา (อาจารย์ / รุ่นพี่)
+func _visitor(look: Dictionary) -> Walker:
+	lock()
+	var w := npc(look, Vector3(player.global_position.x + 6.5, 0, player.global_position.z), "side", true)
+	w.collision_mask = 0
+	w.collision_layer = 0
+	friends.append(w)
+	w.walk_to(player.global_position + Vector3(1.3, 0, 0))
+	var t := 0.0
+	while w.target != null and t < 4.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	player.face("side")
+	w.face("side", true)
+	unlock()
+	return w
+
+
+## อีเว้นของวันนี้ (สุ่มไว้ล่วงหน้าใน Fate) — ถ้าไพ่ทาโรต์ทำนายไว้แล้ว จะเตรียมตัวทันและได้ผลดีกว่า
+func _day_event() -> void:
+	var ev := Fate.event(G.day, "day")
+	var ready_ := Fate.foretold("day")
+	if ev == "calm" and not ready_:
+		return
+	var me := G.cur_look()
+	var good := func(n: int) -> String: return " [color=#e0577a]พลังใจ %+d[/color]" % n
+	var coin := func(n: int) -> String: return " [color=#a8740c]🪙 +%d[/color]" % n
+	if ready_:
+		await _prophecy_hit("day")
+	match ev:
+		"calm":
+			G.add_mood(5)
+			await dlg.say("ฉัน", "ลมเย็น ๆ รถไม่ติด อะไรก็ลงตัวไปหมด วันนี้น่าจะราบรื่นจริง ๆ 🍃" + good.call(5), me, "happy")
+		"rain":
+			if ready_:
+				G.add_mood(5)
+				await dlg.say("ฉัน", "ฝนเทลงมาเลย! ดีนะที่พกร่มมาแล้ว ไม่เปียกสักนิด ☂" + good.call(5), me, "happy")
+			else:
+				G.add_mood(-7)
+				await dlg.say("ฉัน", "ฝนตกหนักมาก! ไม่ได้เอาร่มมาด้วย เปียกหมดเลย... 🌧" + good.call(-7), me, "oh")
+		"teacher":
+			var tl := {"hair": "bun", "hair_c": 6, "skin": 1, "eyes": 0, "outfit": "nurse", "bottom": "skirt", "hat": "none", "acc": "glasses"}
+			var tw := await _visitor(tl)
+			G.set_flag("teacher")
+			await dlg.say("อาจารย์", "สวัสดีจ้ะ วันนี้อาจารย์มานิเทศนะ จะคอยดูอยู่ใกล้ ๆ ทำให้เต็มที่ล่ะ", tl)
+			if ready_:
+				G.add_mood(6)
+				await dlg.say("ฉัน", "(เตรียมตัวมาแล้ว!) สวัสดีค่ะอาจารย์ พร้อมมากค่ะ 💪" + good.call(6), me, "happy")
+			else:
+				G.add_mood(-5)
+				await dlg.say("ฉัน", "(ไม่ทันตั้งตัวเลย...) ส-สวัสดีค่ะอาจารย์ 😳" + good.call(-5), me, "oh")
+			if place == "faculty":
+				Prof.add_coins(10)
+				await dlg.say("อาจารย์", "มาเข้าเรียนตรงเวลา ดีมากจ้ะ" + coin.call(10), tl, "happy")
+			else:
+				await dlg.say("อาจารย์", "ถ้าประเมิน MMSE ได้ดี วันนี้มีรางวัลพิเศษให้ [b]เหรียญ ×1.5[/b] เลยนะ", tl, "happy")
+			_leave(tw)
+		"lucky":
+			var n: int = Prof.COIN_RULES.lucky + (10 if ready_ else 0)
+			Prof.add_coins(n)
+			G.add_mood(4)
+			S.play("cheer")
+			hearts(player.global_position + Vector3(0, 1.6, 0), 4)
+			await dlg.say("ฉัน", "ร้านกาแฟหน้าตึกจับรางวัล แล้วได้เราเฉยเลย! 🎡" + coin.call(n) + good.call(4), me, "happy")
+		"treat":
+			var sl := {"hair": "pony", "hair_c": 2, "skin": 2, "eyes": 2, "outfit": "scrub_mint", "bottom": "pants"}
+			var sw := await _visitor(sl)
+			await dlg.say("รุ่นพี่", "น้อง~ พี่ซื้อชาไทยมาเผื่อแก้วนึง เอาไปกินสิ สู้ ๆ นะวันนี้ 🧋", sl, "happy")
+			G.add_mood(12 if ready_ else 9)
+			await dlg.say("ฉัน", "ขอบคุณค่ะพี่! ใจดีที่สุดเลย 🙏" + good.call(12 if ready_ else 9), me, "happy")
+			_leave(sw)
+		"forgot":
+			if ready_:
+				G.add_mood(5)
+				await dlg.say("ฉัน", "เช็คกระเป๋าก่อนออกมาแล้ว บัตรประจำตัวอยู่ครบ! ถ้าไม่ได้ดูดวงคงลืมไปแล้ว 🪪" + good.call(5), me, "happy")
+			else:
+				G.add_time(20)
+				G.add_mood(-6)
+				await dlg.say("ฉัน", "แย่แล้ว ลืมบัตรประจำตัว! ต้องวิ่งกลับไปเอา... เสียเวลาไป 20 นาที 😵" + good.call(-6), me, "oh")
+	dlg.close()
+
+
+## อีเว้นตรงกับไพ่ที่เปิดไว้
+func _prophecy_hit(slot: String) -> void:
+	Prof.stat_add("fate_hit")
+	S.play("star")
+	await dlg.say("ฉัน", "🔮 [i]ตรงกับที่แม่หมอทำนายไว้เลย...[/i]  “%s”" % Fate.told_text(G.day, slot), G.cur_look(), "oh")
+	if Prof.stat("fate_hit") >= 5:
+		Prof.unlock("foreseen")
+
+
+func _leave(w: Walker) -> void:
+	w.walk_to(Vector3(w.global_position.x + 9.0, 0, w.global_position.z))
+	get_tree().create_timer(4.5).timeout.connect(func():
+		friends.erase(w)
+		if is_instance_valid(w):
+			w.queue_free())
 
 
 func _work_card() -> void:
@@ -523,6 +684,7 @@ func _skip_work() -> void:
 	phase = "evening"
 	skip_btn.visible = false
 	set_quest("entrance", false)
+	_stop_rain()
 	lock()
 	var cap := UI.title("⏳ ตั้งใจทำงาน...", 40, Color.WHITE, UI.INK)
 	cap.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -565,7 +727,7 @@ func _evening_look(animated: bool) -> void:
 
 
 ## เย็นนี้: เพื่อนมาชวนแบบสุ่ม (ไม่ได้มาทุกวัน) — ถ้ามา สุ่มว่าจะชวนไปไหน
-const FRIEND_CHANCE := 0.6
+## ผลสุ่มมาจาก Fate (สุ่มไว้ล่วงหน้า ร้านไพ่ทาโรต์จึงทำนายได้) — ปรับโอกาสที่ Fate.FRIEND_CHANCE
 const EVENTS := {
 	"grill": {"a": "หิวมากกก ไปกินหมูกะทะกันไหม ร้านหลังมอ 🔥", "b": "ไปด้วยกันนะ~ แข่งกันย่างเลย ใครได้กินเยอะสุดชนะ!",
 		"opt": "ไปกินหมูกะทะกับเอยและน้ำหนาว 🔥", "yes": "เย้! ไปกันนน~ 🐷🔥"},
@@ -576,19 +738,14 @@ const EVENTS := {
 }
 
 func _friends_arrive() -> void:
-	var come := randf() < FRIEND_CHANCE
-	if G.force_event != "":
-		come = G.force_event != "none"
-	if not come:
+	var ev := G.force_event if G.force_event != "" else Fate.event(G.day, "eve")
+	if Fate.foretold("eve"):
+		G.add_mood(4)
+		await _prophecy_hit("eve")
+		dlg.close()
+	if ev == "none":
 		await _alone_evening()
 		return
-	var ev := G.force_event
-	if not EVENTS.has(ev):
-		var pool := EVENTS.keys()
-		var last: String = G.diary[-1].get("evening", "") if G.diary.size() > 0 else ""
-		if pool.size() > 1:
-			pool.erase(last)
-		ev = pool.pick_random()
 	lock()
 	var outfit := "student" if place == "faculty" else "nurse"
 	var la := Chars.aoey()

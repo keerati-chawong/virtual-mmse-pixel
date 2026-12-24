@@ -32,12 +32,16 @@ var evening := ""
 var force_event := ""                # ใช้ตอนทดสอบ: grill · movie · park · none (เพื่อนไม่มา)
 var grill_best := 0
 var diary := []                       # สรุปของแต่ละวัน
+var fate := new_fate()                # ดวงของวันข้างหน้า (ดู scripts/fate.gd)
 
 
 func _ready() -> void:
 	_load()
 	start_day(false)
 
+
+static func new_fate() -> Dictionary:
+	return {"plan": {}, "told": {}, "last": 0}
 
 func quest() -> String:
 	return WEEK[(day - 1) % WEEK.size()]
@@ -75,6 +79,7 @@ func start_day(advance: bool = true) -> void:
 	flags = {}
 	place = ""
 	evening = ""
+	Fate.prune()
 	changed.emit()
 
 func add_time(m: int) -> void:
@@ -105,7 +110,7 @@ func say(msg: String) -> void:
 func save() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"day": day, "look": look, "mood": mood, "grill_best": grill_best, "log": diary.slice(-14)}))
+		f.store_string(JSON.stringify({"day": day, "look": look, "mood": mood, "grill_best": grill_best, "log": diary.slice(-14), "fate": fate}))
 
 func _load() -> void:
 	if not FileAccess.file_exists(SAVE):
@@ -117,6 +122,11 @@ func _load() -> void:
 	mood = int(d.get("mood", 60))
 	grill_best = int(d.get("grill_best", 0))
 	diary = d.get("log", [])
+	var ft = d.get("fate", {})
+	if typeof(ft) == TYPE_DICTIONARY:
+		for k in fate:
+			if typeof(ft.get(k)) == typeof(fate[k]) or (k == "last" and ft.has(k)):
+				fate[k] = ft[k]
 	var l = d.get("look", {})
 	if typeof(l) == TYPE_DICTIONARY:
 		for k in l:
@@ -130,6 +140,7 @@ func reset_all() -> void:
 	mood = 60
 	grill_best = 0
 	diary = []
+	fate = new_fate()
 	look = Chars.default_look()
 	Prof.reset()
 	start_day(false)

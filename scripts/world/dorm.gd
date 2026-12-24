@@ -11,12 +11,20 @@ var rider: Walker
 var got_food := false
 var ate := false
 var snooze := 0
+var resume := false
 
 
 func setup(args: Dictionary) -> void:
 	mode = args.get("mode", "morning")
 	sub = args.get("sub", "")
 	got_food = args.get("got_food", false)
+	resume = args.get("resume", false)
+	if resume:      # กลับมาจากฉากกิจกรรมกลางคืน
+		var n: Dictionary = G.flags.get("night", {})
+		sub = n.get("sub", "")
+		ate = n.get("ate", false)
+		got_food = n.get("got_food", false)
+		night_done = n.get("done", {})
 
 
 func build() -> void:
@@ -101,9 +109,9 @@ func build() -> void:
 		add_item("table", "โต๊ะญี่ปุ่น", AABB(Vector3(-0.5, 0.0, 0.3), Vector3(1.0, 0.4, 0.62)), Vector3(0.0, 0, 1.3))
 
 	cam_clamp = Rect2(-0.7, -0.4, 1.4, 0.8)
-	var start := Vector3(-2.2, 0, 0.5) if mode == "morning" else Vector3(3.3, 0, 0.95)
+	var start := Vector3(3.3, 0, 0.95) if mode == "night" and not resume else Vector3(-2.2, 0, 0.5)
 	spawn_player(start, G.cur_look())
-	player.face("down" if mode == "morning" else "side", mode != "morning")
+	player.face("side" if mode == "night" and not resume else "down", mode != "morning")
 	hudc = Hud.new()
 	hud.add_child(hudc)
 	G.changed.connect(_refresh)
@@ -209,7 +217,10 @@ func on_item(id: String) -> void:
 					await dlg.say("ฉัน", "ยิ่งนอนยิ่งง่วง... ลุกได้แล้ว! (ตอนนี้ %s น.)" % G.clock(), me, "oh")
 				dlg.close()
 		"window":
-			await dlg.say("ฉัน", "ฟ้าใสมาก ☀ เช้านี้ที่ขอนแก่นอากาศดีจัง", me, "happy")
+			if Fate.event(G.day, "day") == "rain":
+				await dlg.say("ฉัน", "ฟ้าครึ้มมาเลย ... เหมือนฝนจะตกนะ 🌧", me, "oh")
+			else:
+				await dlg.say("ฉัน", "ฟ้าใสมาก ☀ เช้านี้ที่ขอนแก่นอากาศดีจัง", me, "happy")
 			dlg.close()
 		"desk":
 			var tips := [
@@ -270,6 +281,9 @@ func _show_calendar() -> void:
 	var q := G.place_info()
 	var oname: String = G.outfit_hint(G.quest())
 	v.add_child(UI.rich("[b]เควสวันนี้ (วัน%s):[/b] %s\n📍 ที่ [b]%s[/b]\n👗 ควรใส่ [b]%s[/b]" % [G.weekday(), q.task, q.full, oname], 19))
+	var seen := Fate.upcoming(G.day)
+	if seen:
+		v.add_child(UI.rich("[b]🔮 คำทำนายของแม่หมอ[/b]\n" + "\n".join(seen), 18, UI.LILAC))
 	await popup("📅 ตารางสัปดาห์นี้", v, ["รับทราบ!"], 760)
 	_refresh()
 
@@ -413,6 +427,9 @@ func _intro_night() -> void:
 	tw.tween_method(func(v): post.set_shader_parameter("fade", v), 1.0, 0.0, 1.0)
 	await tw.finished
 	unlock()
+	if resume:
+		await _night_menu()
+		return
 	var me := G.cur_look()
 	if sub == "grab" and got_food:
 		# กลับมาจากรับอาหารหน้าห้อง
@@ -457,7 +474,7 @@ func _night_menu() -> void:
 			await _sleep()
 			return
 		var opts := [
-			"📱 ดูหนังในมือถือ" + ("  ✔" if night_done.has("movie") else ""),
+			"🎬 ดูหนังบนเตียง" + ("  ✔" if night_done.has("movie") else ""),
 			"🎮 เล่นเกม" + ("  ✔" if night_done.has("game") else ""),
 			"📚 ทวนเคส" + ("  ✔" if night_done.has("review") else ""),
 			"😴 นอนเลย",
@@ -465,94 +482,29 @@ func _night_menu() -> void:
 		var c := await dlg.choose("ฉัน", "ตอนนี้ %s น. ... จะทำอะไรต่อดี?" % G.clock(), opts, me)
 		dlg.close()
 		match c:
-			0: await _phone_movie()
-			1: await _phone_game()
-			2: await _review()
+			0: await _activity("night_movie", Vector3(-2.6, 0, -0.6))
+			1: await _activity("night_game", Vector3(0.0, 0, 1.2))
+			2: await _activity("night_review", items.desk.stand)
 			3:
-				await _sleep()
-				return
-		_refresh()
+				var s := await dlg.choose("ฉัน", "ง่วงแล้ว ... หลับเลยดีไหมนะ?", ["นับแกะก่อนนอน 🐑", "หลับปุ๋ยเลย 😴", "ยังไม่นอนดีกว่า"], me, "closed")
+				dlg.close()
+				if s == 2:
+					continue
+				if s == 0:
+					await _activity("night_dream", Vector3(-2.6, 0, -0.6))
+				else:
+					await _sleep()
+		return
 
 
-func _sit_bed() -> void:
+## ออกไปฉากกิจกรรม (scripts/world/night_*.gd) แล้วกลับมาที่เมนูนี้
+func _activity(scene: String, spot: Vector3) -> void:
 	lock()
-	player.walk_to(Vector3(-2.6, 0, -0.6))
+	G.flags["night"] = {"sub": sub, "ate": ate, "got_food": got_food, "done": night_done}
+	player.walk_to(spot)
 	await get_tree().create_timer(0.7).timeout
-	player.face("down")
-	unlock()
+	G.goto(scene)
 
-func _phone_movie() -> void:
-	var me := G.cur_look()
-	await _sit_bed()
-	var g := await dlg.choose("ฉัน", "นอนเล่นบนเตียง เปิดแอปดูหนัง ... ดูเรื่องอะไรดี?", ["หนังตลก 😂", "หนังผี 👻", "หนังรัก 💕"], me)
-	dlg.close()
-	var genre: String = ["comedy", "horror", "romance"][g]
-	var glow := omni(player.global_position + Vector3(0, 1.1, 0.4), Color("9fd0ff"), 0.6, 1.6)
-	await Fx.phone_movie(self, genre, 4.0)
-	glow.queue_free()
-	G.add_time(60)
-	var first := not night_done.has("movie")
-	night_done["movie"] = true
-	G.add_mood(6 if first else 2)
-	var line: String = {"comedy": "ตลกมาก ขำจนท้องแข็ง 🤣", "horror": "น่ากลัวอ่ะ... คืนนี้เปิดไฟนอนดีกว่า 😨", "romance": "ฟินมาก ใจละลาย 🥹"}[genre]
-	await dlg.say("ฉัน", "%s [color=#e0577a]พลังใจ +%d[/color]" % [line, 6 if first else 2], me, "happy")
-	dlg.close()
-
-func _phone_game() -> void:
-	var me := G.cur_look()
-	await _sit_bed()
-	var score := await Fx.phone_game(self)
-	G.add_time(40)
-	night_done["game"] = true
-	var gain := 2 + score
-	G.add_mood(gain)
-	G.flags["phone_game"] = maxi(int(G.flags.get("phone_game", 0)), score)
-	await dlg.say("ฉัน", ("ได้ %d ดาว! มือขึ้นมาก 😎" if score >= 5 else "ได้ %d ดาว ... เกือบแล้ว อีกตาเดียว! 😆") % score + " [color=#e0577a]พลังใจ +%d[/color]" % gain, me, "happy")
-	dlg.close()
-
-func _review() -> void:
-	var me := G.cur_look()
-	lock()
-	player.walk_to(items.desk.stand)
-	await get_tree().create_timer(0.7).timeout
-	player.face("up")
-	unlock()
-	var v := UI.vbox(10)
-	var mm: Dictionary = G.flags.get("mmse", {})
-	if not mm.is_empty():
-		v.add_child(UI.rich("[b]เคสวันนี้: %s[/b]\nคะแนนที่บันทึก %d · คะแนนที่ควรได้ %d · %s" % [mm.case, mm.given, mm.truth, "⭐".repeat(int(mm.stars))], 19))
-	else:
-		v.add_child(UI.rich("วันนี้ยังไม่ได้ประเมินเคส — ทวนเนื้อหา MMSE ไว้ก่อนดีกว่า", 19))
-	var tips := [
-		"ข้อ 1–2 ใช้[b]คำถามปลายเปิด[/b] เช่น “วันนี้วันที่เท่าไหร่” ห้ามใบ้คำตอบในคำถาม",
-		"ข้อ 2.1 ต้องได้ทั้ง “ตอนนี้อยู่ที่ไหน” [b]และ[/b] “ที่นี่ชื่ออะไร” จึงได้ 1 คะแนน",
-		"ข้อ 3 บอกของ 3 อย่าง (ดอกไม้ แม่น้ำ รถไฟ) [b]ครั้งเดียว[/b] แล้วให้ผู้ป่วยทวน",
-		"ข้อ 4 ลบ 7 ต่อเนื่อง 5 ครั้ง — ห้ามบอกตัวเลขก่อนหน้าให้ผู้ป่วย",
-		"ข้อ 11 รูปห้าเหลี่ยม 2 รูปต้อง[b]ซ้อนกันเป็นรูปสี่เหลี่ยม[/b]ตรงกลาง",
-	]
-	tips.shuffle()
-	v.add_child(UI.head("📝 จดสรุป", 19, UI.BRAND))
-	for t in tips.slice(0, 2):
-		v.add_child(UI.rich("• " + t, 18))
-	# แฟลชการ์ด: จุดตัด
-	var c: Dictionary = D.MMSE_CUT.pick_random()
-	v.add_child(UI.head("❓ ทบทวน: จุดตัด MMSE ของ%s คือเท่าไร?" % c.t, 19, UI.INK))
-	var cuts := D.MMSE_CUT.map(func(x): return "≤ %d" % x.cut)
-	var r := await popup("📚 ทวนเคสก่อนนอน", v, cuts, 820)
-	G.add_time(45)
-	night_done["review"] = true
-	var ok: bool = int(D.MMSE_CUT[r].cut) == int(c.cut)
-	var extra := ""
-	if ok and not G.flag("review_coin"):
-		G.set_flag("review_coin")
-		Prof.add_coins(5)
-		extra = " [color=#a8740c]🪙 +5[/color]"
-	G.add_mood(2)
-	if ok:
-		await dlg.say("ฉัน", "ถูกต้อง! %s ใช้จุดตัด ≤ %d คะแนน ✍ จำได้แม่นแล้ว%s" % [c.short, c.cut, extra], me, "happy")
-	else:
-		await dlg.say("ฉัน", "อ๊ะ ผิด... %s ต้องใช้ ≤ %d คะแนน จดไว้ก่อน พรุ่งนี้ต้องจำได้ 📝" % [c.short, c.cut], me, "oh")
-	dlg.close()
 
 func _sleep() -> void:
 	lock()
@@ -607,6 +559,12 @@ func _night_item(id: String) -> void:
 			await _show_calendar()
 		"wardrobe":
 			await _wardrobe()
+		"desk":
+			if sub == "grab" and not ate:
+				await dlg.say("ฉัน", "กินข้าวก่อน แล้วค่อยทวนเคสดีกว่า 🍚", me)
+				dlg.close()
+			else:
+				await _activity("night_review", items.desk.stand)
 		_:
 			await dlg.say("ฉัน", "ดึกแล้ว เดี๋ยวพรุ่งนี้ค่อยว่ากัน", me)
 			dlg.close()

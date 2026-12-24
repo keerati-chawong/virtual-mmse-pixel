@@ -1,7 +1,7 @@
 extends Diorama
-## ตลาดกังไนท์ (กลางคืน): เดินชิมของกิน งบ 120 บาท แล้วกลับหอ
+## ตลาดกังไนท์ (กลางคืน): เดินชิมของกิน งบ 160 บาท + ร้านดูดวงไพ่ทาโรต์ (ซ้ายสุด) แล้วกลับหอ
 
-const BUDGET := 120
+const BUDGET := 160
 const STALLS := [
 	{"id": "moo_ping", "name": "หมูปิ้ง", "price": 30, "unit": "3 ไม้", "a": Color("e0574f"), "b": Color("fbfbf7"), "line": "หมูปิ้งหอม ๆ ร้อน ๆ จ้า"},
 	{"id": "meatball", "name": "ลูกชิ้นทอด", "price": 20, "unit": "1 ไม้", "a": Color("f2a33a"), "b": Color("fff1d0"), "line": "ลูกชิ้นทอดน้ำจิ้มรสเด็ด!"},
@@ -16,31 +16,43 @@ var hudc: Hud
 var money := BUDGET
 var bought: Array = []
 var vendors := {}
+var back := {}              # กลับออกมาจากเต็นท์แม่หมอ
+const TENT := Vector3(-12.4, 0, -2.5)
+
+
+func setup(args: Dictionary) -> void:
+	back = args.get("back", {})
+	if not back.is_empty():
+		money = back.money
+		bought = back.bought
 
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 30)
-	env.background_color = Color("141a33")
+	sky(Color("141a33"))
 	light_rig("night")
 	env.glow_intensity = 0.2
 	env.glow_hdr_threshold = 0.95
 	cam_offset = Vector3(0, 5.6, 10.6)
-	cam_clamp = Rect2(-6.5, -0.3, 13.0, 0.6)
+	cam_clamp = Rect2(-12.0, -0.3, 18.5, 0.6)
 
-	box(Vector3(48, 0.3, 14), Vector3(0, -0.15, -0.5), gnd(Tex.paving(Color("8a8478"))), false)
-	walk_floor(Vector2(24, 8), Vector3(0, 0, -0.5))
-	block(Vector3(24, 2, 0.2), Vector3(0, 1, 2.6))
-	block(Vector3(0.2, 2, 8), Vector3(-9.8, 1, 0))
+	box(Vector3(60, 0.3, 14), Vector3(-4, -0.15, -0.5), gnd(Tex.paving(Color("8a8478"))), false)
+	walk_floor(Vector2(30, 8), Vector3(-3, 0, -0.5))
+	block(Vector3(30, 2, 0.2), Vector3(-3, 1, 2.6))
+	block(Vector3(0.2, 2, 8), Vector3(-14.6, 1, 0))
 	block(Vector3(0.2, 2, 8), Vector3(9.8, 1, 0))
-	box(Vector3(48, 3.0, 0.4), Vector3(0, 1.5, -4.6), mat(Tex.brick(Color("7a5a4a"))))
+	box(Vector3(60, 3.0, 0.4), Vector3(-4, 1.5, -4.6), mat(Tex.brick(Color("7a5a4a"))))
 	_backdrop()
+	_tarot_shop()
 
 	for i in STALLS.size():
 		_stall(i, -8.4 + i * 2.8)
 	# ไฟประดับ
 	var cols := [Color("ffd36b"), Color("ff8a8a"), Color("8ad0ff"), Color("b4f08a"), Color("ffb0e0")]
-	for i in 64:
-		var x := -15.5 + i * 0.5
+	for i in 78:
+		var x := -22.5 + i * 0.5
+		if absf(x - TENT.x) < 2.4:      # เว้นหน้าร้านดูดวง ไม่ให้ไฟบังป้าย
+			continue
 		var y := 3.05 - absf(sin(i * 0.52)) * 0.35
 		var s := Sprite3D.new()
 		s.texture = Tex.bulb(cols[i % cols.size()])
@@ -55,7 +67,7 @@ func build() -> void:
 		omni(Vector3(x + 1.5, 2.6, -0.6), Color("ffcf8a"), 1.3, 5.5, x == -1.5)
 	for x in [-9.6, 9.6]:
 		box(Vector3(0.18, 3.6, 0.18), Vector3(x, 1.8, -1.0), flat(Color("4a3a30")))
-	for x in [-15.8, 15.8]:
+	for x in [-22.8, -16.2, 15.8]:
 		box(Vector3(0.18, 3.6, 0.18), Vector3(x, 1.8, -1.0), flat(Color("4a3a30")), false)
 	board("🏮 ตลาดกังไนท์ 🏮", Vector3(-1.4, 2.12, -4.2), Vector2(2.7, 0.46), Color("8a2a24"), 20, 0.0, Color("e0b23a"))
 	# โคมแดงห้อยแถวหน้า
@@ -88,8 +100,8 @@ func build() -> void:
 	add_item("exit", "กลับหอ (เรียกรถกลับ)", AABB(Vector3(8.0, 0, 0.8), Vector3(1.6, 1.4, 1.2)), Vector3(7.6, 0, 1.4))
 	add_sign("🛺 จุดเรียกรถ", Vector3(8.8, 2.15, 1.4), 15, Color.WHITE, "btn")
 
-	spawn_player(Vector3(-8.2, 0, 1.2), G.cur_look())
-	player.face("side")
+	spawn_player(Vector3(-8.2, 0, 1.2) if back.is_empty() else TENT + Vector3(0, 0, 2.3), G.cur_look())
+	player.face("side" if back.is_empty() else "down")
 	hudc = Hud.new()
 	hud.add_child(hudc)
 	_refresh()
@@ -120,18 +132,37 @@ func _stall(i: int, x: float) -> void:
 	add_item(s.id, "ร้าน" + s.name, AABB(Vector3(x - 1.05, 0, -2.6), Vector3(2.1, 1.0, 0.8)), Vector3(x, 0, -1.2), s.id == "moo_ping")
 
 
+## หน้าร้านดูดวงไพ่ทาโรต์: ซุ้มผ้าม่วงหลังคาลายสลับ (โมเดลจาก Blender) ลูกแก้วเรืองแสงข้างใน ป้ายไพ่ตั้งหน้าร้าน
+func _tarot_shop() -> void:
+	Models.put(world, "tarot_shop", TENT)
+	block(Vector3(3.3, 2, 1.7), TENT + Vector3(0, 1, -0.2))
+	box(Vector3(0.9, 0.62, 0.5), TENT + Vector3(0, 0.43, 0.1), mat(Tex.fabric(Color("7a4ab8"), Color("8a5ac8"), 4)), false)
+	Models.crystal(world, TENT + Vector3(0, 0.74, 0.1), 0.85)
+	flicker(omni(TENT + Vector3(0, 1.5, 0.75), Color("b88aff"), 1.7, 3.6), 0.2, 2.2)
+	omni(TENT + Vector3(0, 3.2, 1.9), Color("ffd89a"), 1.0, 3.6)
+	dust(TENT + Vector3(0, 1.8, 1.0), Vector3(1.5, 1.2, 0.5), 18, Color(0.85, 0.65, 1.0, 0.8))
+	board("🔮 ดูดวงไพ่ทาโรต์", TENT + Vector3(0, 2.62, 1.28), Vector2(2.1, 0.36), Color("3b2168"), 17, 0.0, Color("e8b84a"))
+	# ป้ายไพ่ตั้งพื้นสองข้างทางเข้า + เทียน
+	for s in [[-2.0, "treat"], [2.0, "movie"]]:
+		var p := TENT + Vector3(s[0], 0, 1.15)
+		box(Vector3(0.74, 1.12, 0.05), p + Vector3(0, 0.62, -0.03), mat(Tex.wood(Color("6a4030"))), false)
+		quad(TarotArt.face(s[1]), p + Vector3(0, 0.64, 0.0), 0.0, 92.0)
+		Models.put(world, "candles", p + Vector3(signf(s[0]) * 0.55, 0, 0.1), 0.0, 1.0, false)
+	add_item("tarot", "ร้านดูดวงไพ่ทาโรต์", AABB(TENT + Vector3(-1.5, 0, -0.9), Vector3(3.0, 1.1, 1.8)), TENT + Vector3(0, 0, 1.75), not Fate.read_today())
+
+
 ## หลังกำแพง: ตึกแถวเปิดไฟ + ตึกในเมืองไกล ๆ · ด้านข้าง: แผงร่มเล็ก ๆ (ปิดขอบแมพ)
 func _backdrop() -> void:
 	backdrop(Tex.skyline(true), Vector3(0, 0, -14.0), 3.0, Color(0.75, 0.78, 0.95))
 	var cols := [Color("6a5a7a"), Color("7a6a5a"), Color("5a6a7a"), Color("7a5a5a")]
-	for i in 9:   # ตึกแถวเปิดไฟหลังกำแพง
-		facade(Vector3(-20.0 + i * 5.0, 0, -6.2), Vector3(4.8, 5.6 + (i % 3) * 1.1, 2.0), cols[i % 4], Color("4a3f56"), {"lit": 0.9 if i % 3 else 0.0, "y0": 2.5, "step": 1.45})
+	for i in 11:   # ตึกแถวเปิดไฟหลังกำแพง
+		facade(Vector3(-30.0 + i * 5.0, 0, -6.2), Vector3(4.8, 5.6 + (i % 3) * 1.1, 2.0), cols[i % 4], Color("4a3f56"), {"lit": 0.9 if i % 3 else 0.0, "y0": 2.5, "step": 1.45})
 	for x in [-6.0, 4.0, 14.0]:
 		omni(Vector3(x, 4.0, -4.8), Color("ffcf8a"), 0.6, 4.0)
 	# แผงร่มด้านข้าง (นอกทางเดิน)
 	var umb := [[Color("e0574f"), Color("fbfbf7")], [Color("3f86d6"), Color("fbfbf7")], [Color("4fa65e"), Color("ffd36b")], [Color("f2a33a"), Color("fbfbf7")]]
 	var k := 0
-	for x in [-14.4, -11.8, 11.8, 14.4]:
+	for x in [-19.6, -17.0, 11.8, 14.4]:
 		var u: Array = umb[k % umb.size()]
 		mdl("crate", Vector3(x, 0, -2.3), {"scale": Vector3(2.6, 1.7, 1.7)})
 		mdl("umbrella", Vector3(x, 0, -2.75), {"paint": u[0], "paint2": u[1], "scale": Vector3(1.25, 1.12, 1.25)})
@@ -141,10 +172,10 @@ func _backdrop() -> void:
 		npc(Chars.vendor(k + 2), Vector3(x, 0, -3.0), "down")
 		omni(Vector3(x, 1.8, -1.9), Color("ffd89a"), 0.7, 2.6)
 		k += 1
-	for t in [Vector3(-13.0, 0, 1.6), Vector3(13.0, 0, 1.4)]:
+	for t in [Vector3(-16.4, 0, 1.6), Vector3(13.0, 0, 1.4)]:
 		mdl("plastic_table", t, {"paint": Color("4fa65e")})
 	var sitter := {"hair": "bob", "hair_c": 1, "skin": 2, "eyes": 0, "outfit": "casual", "bottom": "pants"}
-	npc(sitter, Vector3(-12.4, 0, 1.3), "side")
+	npc(sitter, Vector3(-15.8, 0, 1.3), "side")
 	# แถวหน้าสุด (นอกทางเดิน): โต๊ะมีคนนั่งกิน + มอเตอร์ไซค์จอด
 	var seat := [Color("e0574f"), Color("3f86d6"), Color("4fa65e"), Color("f2a33a")]
 	var k2 := 0
@@ -156,7 +187,7 @@ func _backdrop() -> void:
 		e.collision_mask = 0
 		k2 += 1
 	for i in 5:
-		mdl("motorbike", Vector3(-13.6 + i * 0.8, 0, 3.4 + (i % 2) * 0.1), {"paint": [Color("e0574f"), Color("4d5262"), Color("3f86d6"), Color("e86a8a"), Color("f6f7fa")][i], "rot": 68.0})
+		mdl("motorbike", Vector3(-14.6 + i * 0.8, 0, 3.4 + (i % 2) * 0.1), {"paint": [Color("e0574f"), Color("4d5262"), Color("3f86d6"), Color("e86a8a"), Color("f6f7fa")][i], "rot": 68.0})
 
 
 func _refresh() -> void:
@@ -164,9 +195,11 @@ func _refresh() -> void:
 	hudc.set_quest("🏮 ตลาดกังไนท์", "เงินเหลือ %d บาท" % money, [
 		["ซื้อหมูปิ้งฝากเอย", has_moo],
 		["เดินชิมของอร่อย (ซื้อแล้ว %d อย่าง)" % bought.size(), bought.size() >= 2],
+		["แวะร้านดูดวงไพ่ทาโรต์ (ซ้ายสุด)", Fate.read_today()],
 		["กลับหอ (จุดเรียกรถ ขวาสุด)", false],
 	])
 	set_quest("moo_ping", not has_moo)
+	set_quest("tarot", not Fate.read_today())
 	set_quest("exit", bought.size() >= 2 or money < 20)
 
 
@@ -177,6 +210,8 @@ func after_build() -> void:
 	tw.tween_method(func(v): post.set_shader_parameter("fade", v), 1.0, 0.0, 0.9)
 	await tw.finished
 	unlock()
+	if not back.is_empty():
+		return
 	await dlg.say("ฉัน", "ตลาดกังไนท์คนเยอะมาก ไฟสวยจัง ✨ งบวันนี้ [b]%d บาท[/b] — อย่าลืมหมูปิ้งฝากเอยด้วย!" % BUDGET, G.cur_look(), "happy")
 	dlg.close()
 
@@ -190,6 +225,10 @@ func on_item(id: String) -> void:
 			G.flags["market"] = bought.duplicate()
 			G.time_min = 20 * 60 + 15
 			G.goto("travel", {"to": "home", "tod": "night", "next": "dorm", "args": {"mode": "night", "sub": "market"}})
+		return
+	if id == "tarot":
+		lock()
+		G.goto("tarot", {"back": {"money": money, "bought": bought}})
 		return
 	var s: Dictionary
 	for st in STALLS:
