@@ -52,18 +52,18 @@ void fragment() {
 		vec3 n = normalize(cross(dx, dy));
 		n = n.z < 0.0 ? -n : n;
 		float r = ao_radius * PROJECTION_MATRIX[1][1] * 0.5 / dist;
-		float rot = fract(sin(dot(floor(uv * VIEWPORT_SIZE), vec2(12.9898, 78.233))) * 43758.5453) * 0.9;
 		float occ = 0.0;
-		for (int i = 0; i < 10; i++) {
-			float an = float(i) * 2.399 + rot;
-			float rr = (float(i) + 0.6) / 10.0;
+		for (int i = 0; i < 14; i++) {
+			float an = float(i) * 2.399;
+			float rr = (float(i) + 0.8) / 14.0;
 			vec2 o = vec2(cos(an) * VIEWPORT_SIZE.y / VIEWPORT_SIZE.x, sin(an)) * r * rr;
 			vec3 v = vpos(uv + o, ip) - p;
 			float l = length(v);
 			occ += max(0.0, dot(v / max(l, 0.001), n) - 0.12) * (1.0 - smoothstep(ao_radius * 0.6, ao_radius * 1.4, l));
 		}
-		occ = clamp(occ / 10.0 * 2.6, 0.0, 1.0) * ao_strength;
-		c *= mix(vec3(1.0), vec3(0.42, 0.36, 0.52), occ);
+		occ = clamp(occ / 14.0 * 2.8, 0.0, 1.0);
+		occ = mix(occ, floor(occ * 5.0 + 0.5) / 5.0, 0.7) * ao_strength;   // เงาเป็นขั้น ไม่เป็นจุดฟุ้ง
+		c *= mix(vec3(1.0), vec3(0.50, 0.42, 0.54), occ);
 
 		// ขอบ: ข้าง ๆ ลึกกว่าเราชัดเจน = เราอยู่ริมของวัตถุ
 		float th = 0.16 + dist * 0.012;

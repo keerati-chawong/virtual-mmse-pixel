@@ -21,22 +21,18 @@ var vendors := {}
 func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 30)
 	env.background_color = Color("141a33")
-	env.ambient_light_color = Color("a8b4ff")
-	env.ambient_light_energy = 0.4
-	env.glow_intensity = 0.25
-	env.glow_hdr_threshold = 0.9
-	sun.light_color = Color("6c7ad0")
-	sun.light_energy = 0.25
-	sun.rotation_degrees = Vector3(-60, -20, 0)
+	light_rig("night")
+	env.glow_intensity = 0.2
+	env.glow_hdr_threshold = 0.95
 	cam_offset = Vector3(0, 5.6, 10.6)
 	cam_clamp = Rect2(-6.5, -0.3, 13.0, 0.6)
 
-	box(Vector3(48, 0.3, 14), Vector3(0, -0.15, -0.5), mat(Tex.paving(Color("8a8478")), 32), false)
+	box(Vector3(48, 0.3, 14), Vector3(0, -0.15, -0.5), gnd(Tex.paving(Color("8a8478"))), false)
 	walk_floor(Vector2(24, 8), Vector3(0, 0, -0.5))
 	block(Vector3(24, 2, 0.2), Vector3(0, 1, 2.6))
 	block(Vector3(0.2, 2, 8), Vector3(-9.8, 1, 0))
 	block(Vector3(0.2, 2, 8), Vector3(9.8, 1, 0))
-	box(Vector3(48, 3.0, 0.4), Vector3(0, 1.5, -4.6), mat(Tex.brick(Color("7a5a4a")), 32))
+	box(Vector3(48, 3.0, 0.4), Vector3(0, 1.5, -4.6), mat(Tex.brick(Color("7a5a4a"))))
 	_backdrop()
 
 	for i in STALLS.size():
@@ -64,21 +60,10 @@ func build() -> void:
 	board("🏮 ตลาดกังไนท์ 🏮", Vector3(0, 2.72, -4.36), Vector2(3.0, 0.5), Color("8a2a24"), 20, 0.0, Color("e0b23a"))
 	# โคมแดงห้อยแถวหน้า
 	for i in 6:
-		var lt := Sprite3D.new()
-		lt.texture = Tex.lantern()
-		lt.pixel_size = 0.035
-		lt.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		lt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		lt.shaded = false
-		lt.modulate = Color(1.3, 1.2, 1.1)
-		lt.position = Vector3(-7.0 + i * 2.8, 2.55, -1.3)
-		lt.offset = Vector2(0, -7)
-		lt.position.y += 7 * 0.035
-		world.add_child(lt)
-		sway(lt, 7.0, 1.3)
+		sway(mdl("lantern", Vector3(-7.0 + i * 2.8, 3.0, -1.35), {"glow": 1.1, "shadow": false}), 7.0, 1.3)
 	# โต๊ะพลาสติกนั่งกินแถวหน้า
 	for t in [Vector3(-4.6, 0, 2.0), Vector3(1.4, 0, 2.1), Vector3(5.2, 0, 2.0)]:
-		prop(Tex.plastic_table(Color("e0574f") if t.x < 0 else Color("3f86d6")), t, 0.04)
+		mdl("plastic_table", t, {"paint": Color("e0574f") if t.x < 0 else Color("3f86d6")})
 		block(Vector3(1.2, 1, 0.4), t + Vector3(0, 0.5, 0))
 	# คนเดินตลาด: ยืนเลือกของ 2 คน + เดินไปมาอีกหลายคน
 	var crowd := [[Vector3(-2.6, 0, -0.9), "up"], [Vector3(6.4, 0, -0.9), "up"]]
@@ -95,12 +80,13 @@ func build() -> void:
 	for wv in walkers:
 		wander(wv[0], wv[1], randf_range(0.35, 0.5), Vector2(0.8, 3.0))
 	# หมาจรเดินดมหาของกิน
-	var dg := prop(Tex.dog(false), Vector3(1.2, 0, 1.9), 0.035)
+	var dg := prop(Tex.dog(false), Vector3(1.2, 0, 1.9), Walker.PX)
 	peck(dg, 1.4)
 	# ทางกลับ
-	box(Vector3(1.8, 0.02, 1.2), Vector3(8.8, 0.01, 1.4), flat(Color("e8c46a")), false)
+	mdl("tuktuk", Vector3(8.9, 0, 1.5), {"paint": Color("3f86d6"), "rot": 180.0, "glow": 1.0})
+	omni(Vector3(8.6, 2.2, 1.6), Color("ffd89a"), 0.8, 3.0)
 	add_item("exit", "กลับหอ (เรียกรถกลับ)", AABB(Vector3(8.0, 0, 0.8), Vector3(1.6, 1.4, 1.2)), Vector3(7.6, 0, 1.4))
-	add_sign("🛺 จุดเรียกรถ", Vector3(8.8, 1.3, 1.4), 15, Color.WHITE, "btn")
+	add_sign("🛺 จุดเรียกรถ", Vector3(8.8, 2.15, 1.4), 15, Color.WHITE, "btn")
 
 	spawn_player(Vector3(-8.2, 0, 1.2), G.cur_look())
 	player.face("side")
@@ -111,29 +97,26 @@ func build() -> void:
 
 func _stall(i: int, x: float) -> void:
 	var s: Dictionary = STALLS[i]
-	var wood := mat(Tex.wood(Color("8a5a3a")), 32)
-	box(Vector3(2.1, 0.9, 0.8), Vector3(x, 0.45, -2.2), wood)
-	box(Vector3(2.2, 0.06, 0.9), Vector3(x, 0.92, -2.2), flat(Color("e8dcc8")), false)
-	for px in [-1.0, 1.0]:
-		box(Vector3(0.08, 2.3, 0.08), Vector3(x + px, 1.15, -2.55), flat(Color("5a4030")), false)
-	var aw := box(Vector3(2.4, 0.06, 1.5), Vector3(x, 2.3, -2.2), mat(Tex.awning(s.a, s.b), 32), false)
-	aw.rotation_degrees.x = 16
-	box(Vector3(2.4, 0.25, 0.04), Vector3(x, 2.12, -1.47), mat(Tex.awning(s.a, s.b), 32), false)
+	mdl("stall", Vector3(x, 0, -2.2), {"paint": s.a, "paint2": s.b, "glow": 1.4, "solid": Vector3(2.1, 0.9, 0.8)})
+	if i % 3 == 1:
+		mdl("cooler", Vector3(x + 1.38, 0, -1.9), {"rot": -8.0})
+	elif i % 3 == 2:
+		mdl("crate", Vector3(x + 1.38, 0, -2.0), {"rot": 12.0})
 	if s.id == "mala":
 		# เตาปิ้งหม่าล่า มีควัน
 		box(Vector3(0.9, 0.12, 0.4), Vector3(x + 0.5, 1.0, -2.05), flat(Color("2a2a33")), false)
-		box(Vector3(0.8, 0.03, 0.3), Vector3(x + 0.5, 1.07, -2.05), flat(Color("ff7a3a")), false)
+		box(Vector3(0.8, 0.03, 0.3), Vector3(x + 0.5, 1.07, -2.05), flat(Color("ff7a3a"), 1.2), false)
 		flicker(omni(Vector3(x + 0.5, 1.3, -1.8), Color("ff8a4a"), 0.9, 1.6), 0.35, 9.0)
 	if s.id in ["moo_ping", "mala", "sausage", "meatball"]:
 		smoke(Vector3(x + (0.5 if s.id == "mala" else 0.0), 1.15, -2.0), 8, Color(0.85, 0.85, 0.9, 0.28), 0.32, 0.5)
 	elif s.id == "roti":
 		smoke(Vector3(x, 1.1, -2.0), 4, Color(1, 1, 1, 0.2), 0.25, 0.35)
 	for k in 3:
-		var fp := prop(Tex.food(s.id), Vector3(x - 0.55 + k * 0.55, 0.95, -2.1), 0.03)
+		var fp := prop(Tex.food(s.id), Vector3(x - 0.55 + k * 0.55, 0.97, -2.05), 0.03)
 		fp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	vendors[s.id] = npc(Chars.vendor(i), Vector3(x, 0, -3.0), "down")
-	add_sign("%s %d฿" % [s.name, s.price], Vector3(x, 2.65, -1.5), 15, Color.WHITE, "")
-	omni(Vector3(x, 1.9, -1.9), Color("ffd89a"), 0.8, 2.6)
+	add_sign("%s %d฿" % [s.name, s.price], Vector3(x, 2.36, -1.62), 16, Color.WHITE, "wood").set_meta("mid", true)
+	omni(Vector3(x, 1.95, -1.7), Color("ffcf8e"), 1.0, 3.2)
 	add_item(s.id, "ร้าน" + s.name, AABB(Vector3(x - 1.05, 0, -2.6), Vector3(2.1, 1.0, 0.8)), Vector3(x, 0, -1.2), s.id == "moo_ping")
 
 
@@ -141,11 +124,8 @@ func _stall(i: int, x: float) -> void:
 func _backdrop() -> void:
 	backdrop(Tex.skyline(true), Vector3(0, 0, -14.0), 3.0, Color(0.75, 0.78, 0.95))
 	var cols := [Color("6a5a7a"), Color("7a6a5a"), Color("5a6a7a"), Color("7a5a5a")]
-	for i in 9:
-		var x := -20.0 + i * 5.0
-		var h := 5.0 + (i % 3) * 0.8
-		box(Vector3(4.8, h, 2.0), Vector3(x, h * 0.5, -6.0), mat(Tex.shopfront(cols[i % 4], Color("c8302e") if i % 2 else Color("3f86d6"), true), 24), false)
-		box(Vector3(5.0, 0.25, 2.2), Vector3(x, h + 0.12, -6.0), flat(Color("3a3040")), false)
+	for i in 9:   # ตึกแถวเปิดไฟหลังกำแพง
+		facade(Vector3(-20.0 + i * 5.0, 0, -6.2), Vector3(4.8, 5.6 + (i % 3) * 1.1, 2.0), cols[i % 4], Color("4a3f56"), {"lit": 0.9 if i % 3 else 0.0, "y0": 2.5, "step": 1.45})
 	for x in [-6.0, 4.0, 14.0]:
 		omni(Vector3(x, 4.0, -4.8), Color("ffcf8a"), 0.6, 4.0)
 	# แผงร่มด้านข้าง (นอกทางเดิน)
@@ -153,31 +133,30 @@ func _backdrop() -> void:
 	var k := 0
 	for x in [-14.4, -11.8, 11.8, 14.4]:
 		var u: Array = umb[k % umb.size()]
-		box(Vector3(1.6, 0.8, 0.7), Vector3(x, 0.4, -2.3), mat(Tex.wood(Color("8a5a3a")), 32), false)
-		box(Vector3(1.7, 0.05, 0.8), Vector3(x, 0.82, -2.3), flat(Color("e8dcc8")), false)
-		prop(Tex.umbrella(u[0], u[1]), Vector3(x, 0, -2.9), 0.065)
+		mdl("crate", Vector3(x, 0, -2.3), {"scale": Vector3(2.6, 1.7, 1.7)})
+		mdl("umbrella", Vector3(x, 0, -2.75), {"paint": u[0], "paint2": u[1], "scale": Vector3(1.25, 1.12, 1.25)})
 		var food_k: String = ["roti", "meatball", "thai_tea", "somtam"][k]
 		for j in 2:
-			prop(Tex.food(food_k), Vector3(x - 0.3 + j * 0.6, 0.85, -2.2), 0.028)
+			prop(Tex.food(food_k), Vector3(x - 0.3 + j * 0.6, 0.72, -1.95), 0.03)
 		npc(Chars.vendor(k + 2), Vector3(x, 0, -3.0), "down")
 		omni(Vector3(x, 1.8, -1.9), Color("ffd89a"), 0.7, 2.6)
 		k += 1
 	for t in [Vector3(-13.0, 0, 1.6), Vector3(13.0, 0, 1.4)]:
-		prop(Tex.plastic_table(Color("4fa65e")), t, 0.04)
+		mdl("plastic_table", t, {"paint": Color("4fa65e")})
 	var sitter := {"hair": "bob", "hair_c": 1, "skin": 2, "eyes": 0, "outfit": "casual", "bottom": "pants"}
 	npc(sitter, Vector3(-12.4, 0, 1.3), "side")
 	# แถวหน้าสุด (นอกทางเดิน): โต๊ะมีคนนั่งกิน + มอเตอร์ไซค์จอด
 	var seat := [Color("e0574f"), Color("3f86d6"), Color("4fa65e"), Color("f2a33a")]
 	var k2 := 0
 	for tx in [-7.6, -2.2, 3.4, 7.8]:
-		prop(Tex.plastic_table(seat[k2]), Vector3(tx, 0, 3.3), 0.04)
+		mdl("plastic_table", Vector3(tx, 0, 3.4), {"paint": seat[k2]})
 		var eater := {"hair": ["short", "long", "pony", "bun"][k2], "hair_c": [0, 1, 2, 0][k2], "skin": [1, 3, 2, 0][k2], "eyes": k2, "outfit": ["casual", "student", "dress", "casual"][k2], "bottom": ["pants", "skirt", "skirt", "pants"][k2]}
 		var e := npc(eater, Vector3(tx + 0.25, -0.32, 2.95), "down", false)   # นั่งหลังโต๊ะ (จมลงให้ดูเหมือนนั่ง)
 		e.collision_layer = 0
 		e.collision_mask = 0
 		k2 += 1
 	for i in 5:
-		prop(Tex.motorbike([Color("e0574f"), Color("2b2b35"), Color("3f86d6"), Color("e86a8a"), Color("f6f7fa")][i]), Vector3(-13.6 + i * 0.8, 0, 3.6 + (i % 2) * 0.1), 0.035)
+		mdl("motorbike", Vector3(-13.6 + i * 0.8, 0, 3.4 + (i % 2) * 0.1), {"paint": [Color("e0574f"), Color("4d5262"), Color("3f86d6"), Color("e86a8a"), Color("f6f7fa")][i], "rot": 68.0})
 
 
 func _refresh() -> void:

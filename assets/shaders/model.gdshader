@@ -1,11 +1,14 @@
 shader_type spatial;
 render_mode cull_disabled;
 // โมเดลจาก Blender (tools/blender/build_models.py): สีอยู่ใน vertex color (sRGB) · ชนิดผิวอยู่ใน UV.x
-//   0 ปกติ · 1 สีที่เปลี่ยนได้ (paint) · 2 ใบไม้ · 3 ไฟ (glow) · 4 กระจก · 5 ไม้ · 6 ผ้า
+//   0 ปกติ · 1 สีที่เปลี่ยนได้ (paint) · 2 ใบไม้ · 3 ไฟ (glow) · 4 กระจก · 5 ไม้ · 6 สีที่สอง (paint2)
 #include "res://assets/shaders/lighting.gdshaderinc"
 
 uniform vec4 paint : source_color = vec4(1.0);
+uniform vec4 paint2 : source_color = vec4(1.0);
 uniform vec4 tint : source_color = vec4(1.0);
+uniform sampler2D detail : filter_nearest, repeat_disable;   // Tiles.detail(): ไม้ · ใบ · เปลือกไม้ (ค่า = ขั้นสี)
+uniform float lit = 0.0;        // กระจกหน้าต่างเปิดไฟข้างใน (กลางคืน)
 uniform float glow = 0.0;       // ความสว่างของส่วนที่เป็นไฟ
 
 varying vec3 op;                // ตำแหน่งในโมเดล (ลายติดไปกับโมเดลที่ขยับ)
@@ -26,7 +29,21 @@ void vertex() {
 		VERTEX.y += sin(TIME * 2.2 + VERTEX.x * 2.0 + ph) * 0.012 * k;
 	}
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	base_c = pow(COLOR.rgb, vec3(2.2));
+	base_c = pow(COLOR.rgb, vec3(1.35));
+}
+
+// ขั้นสี −2..2 → เงาอมม่วง แสงอมเหลือง
+vec3 step_col(vec3 c, float s) {
+	if (s < -1.5) { return c * vec3(0.46, 0.43, 0.60); }
+	if (s < -0.5) { return c * vec3(0.70, 0.68, 0.80); }
+	if (s > 1.5) { return c * vec3(1.42, 1.34, 1.05); }
+	if (s > 0.5) { return c * vec3(1.20, 1.15, 0.98); }
+	return c;
+}
+
+float tile(vec2 p, float id) {
+	vec2 f = (floor(fract(p * 24.0 / 32.0) * 32.0) + 0.5) / 32.0;
+	return floor(texture(detail, vec2((f.x + id) / 3.0, f.y)).r * 4.0 + 0.5) - 2.0;
 }
 
 void fragment() {
@@ -37,27 +54,26 @@ void fragment() {
 	if (kind == 1.0) {
 		c *= paint.rgb;
 	}
+	if (kind == 6.0) {
+		c *= paint2.rgb;
+	}
 	if (kind == 2.0) {
-		// พุ่มใบ: จุดใบไม้เป็นกลุ่ม 3 โทน และขอบพุ่มแหว่งเป็นพิกเซล
-		vec3 q = floor(op * 13.0);
-		float h = hash31(q);
-		float h2 = hash31(floor(op * 6.5) + 3.0);
+		// พุ่มใบ: กลุ่มใบที่วาดไว้ และขอบพุ่มแหว่งตามรูปใบ
+		float s = tile(uv, 1.0);
 		float fres = abs(dot(normalize(NORMAL), normalize(VIEW)));
-		if (h * 0.75 + h2 * 0.25 > fres * 2.6 + 0.12) {
+		if (fres < 0.34 && s < -0.5) {
 			discard;
 		}
-		float v = h * 0.55 + h2 * 0.45;
-		c = v > 0.66 ? c * vec3(1.32, 1.24, 0.96) : (v < 0.34 ? c * vec3(0.66, 0.78, 0.82) : c);
+		c = step_col(c, s);
 	} else if (kind == 5.0) {
-		float g = hash21(vec2(floor(uv.x * 5.0 + op.z), floor(uv.y * 34.0)));
-		c *= 0.92 + g * 0.16;
+		c = step_col(c, tile(uv, 0.0));
 	} else if (kind == 4.0) {
 		float r = fract((SCREEN_UV.x - SCREEN_UV.y * 0.6) * 3.0 + wp.x * 0.05);
 		c = mix(c, vec3(0.75, 0.9, 1.0), smoothstep(0.42, 0.44, r) * (1.0 - smoothstep(0.58, 0.60, r)) * 0.35);
+		c = mix(c, vec3(1.0, 0.72, 0.36), min(lit, 1.0));
+		gl = lit;
 	} else if (kind == 3.0) {
 		gl = glow;
-	} else {
-		c *= 1.0 + (hash21(floor(uv * 32.0)) - 0.5) * 0.05;
 	}
 	c *= tint.rgb;
 	ALBEDO = c;

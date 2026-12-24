@@ -48,7 +48,7 @@ static func ell(img: Image, cx: float, cy: float, rx: float, ry: float, c: Color
 			if nx * nx + ny * ny <= 1.0:
 				p(img, xx, yy, c)
 
-## เส้นขอบรอบรูปทรง (เฉพาะด้านนอก) — ทำให้ดูเป็น pixel art ชัด ๆ บนพื้นหลังสว่าง
+## เส้นขอบรอบรูปทรง (เฉพาะด้านนอก) — สีขอบเข้มตามสีที่ติดกัน ไม่ใช่เส้นดำเส้นเดียวรอบตัว
 static func outline(img: Image, c: Color = OUT) -> Image:
 	var w := img.get_width()
 	var h := img.get_height()
@@ -60,7 +60,8 @@ static func outline(img: Image, c: Color = OUT) -> Image:
 			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var q: Vector2i = Vector2i(x, y) + d
 				if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and img.get_pixel(q.x, q.y).a > 0.1:
-					out.set_pixel(x, y, c)
+					var n := img.get_pixel(q.x, q.y)
+					out.set_pixel(x, y, Color(n.r * 0.42, n.g * 0.34, n.b * 0.46).lerp(c, 0.4))
 					break
 	return out
 
@@ -79,17 +80,6 @@ static func dither(img: Image, x: int, y: int, w: int, h: int, c: Color, every: 
 		for xx in range(x, x + w):
 			if (xx + yy) % every == 0 and (yy % 2 == 0 or every == 2):
 				p(img, xx, yy, c)
-
-## สุ่มจุดเล็ก ๆ ให้พื้นผิวมีเนื้อ
-static func noise(img: Image, x: int, y: int, w: int, h: int, amount: float, density: float, seed_: int = 7) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
-	for yy in range(y, y + h):
-		for xx in range(x, x + w):
-			if rng.randf() < density and xx >= 0 and yy >= 0 and xx < img.get_width() and yy < img.get_height():
-				var c := img.get_pixel(xx, yy)
-				c = c.lightened(amount) if rng.randf() < 0.5 else c.darkened(amount)
-				img.set_pixel(xx, yy, c)
 
 ## ผสมสีแบบโปร่งแสง (แสงจากหน้าต่าง เงา)
 static func blend(img: Image, x: int, y: int, c: Color) -> void:

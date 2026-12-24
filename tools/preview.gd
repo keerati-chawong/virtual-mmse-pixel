@@ -22,6 +22,15 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 		args = {"place": pl}
 	elif scene == "dorm":
 		args = {"mode": place if place != "" else "morning"}
+	if scene == "gallery":   # โมเดลทุกตัว ทีละหน้า: -- --preview <dir> gallery <หน้า>
+		var g = load("res://tools/gallery.gd").new()
+		g.page = int(place)
+		g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		main.content.add_child(g)
+		await get_tree().create_timer(1.0).timeout
+		await shot(dir, "gallery_" + place)
+		get_tree().quit()
+		return
 	G.goto(scene, args)
 	await get_tree().create_timer(2.2).timeout
 	await _close_all()

@@ -440,7 +440,6 @@ func _table_img() -> Image:
 	img.fill(Color("8a5a3a"))
 	for y in range(0, H, 12):
 		Px.r(img, 0, y, W, 1, Color("6e4629"))
-	Px.noise(img, 0, 0, W, H, 0.05, 0.25, 31)
 	# จานผัก/หมูด้านข้าง
 	for pl in [[40, 150], [280, 150], [46, 46], [274, 46]]:
 		Px.ell(img, pl[0], pl[1], 22, 12, Color("e8eef4"))
