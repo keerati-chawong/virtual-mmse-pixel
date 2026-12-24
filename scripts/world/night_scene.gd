@@ -11,6 +11,8 @@ var auto := false:            # มินิเกมเล่นเอง (ใ�
 		auto = v
 		if v and pop_depth > 0:
 			_pop_closed.emit(1)
+		elif v and dlg and dlg._waiting_choice:
+			dlg._picked.emit(auto_choice())
 var game: MiniGame            # มินิเกมที่กำลังเล่น
 var hudc: Hud
 
@@ -19,10 +21,15 @@ func build() -> void:
 	busy = 1
 	cam_clamp = Rect2(0, 0, 0, 0)
 	sun.light_energy = 0.0
-	env.background_color = Color("12142a")
+	sky(Color("12142a"))
 	env.ambient_light_color = Color("a8b0f0")
 	env.ambient_light_energy = 0.34
 	scene()
+
+
+## ตัวเลือกที่โหมด auto กดให้
+func auto_choice() -> int:
+	return 0
 
 
 ## ฉากลูก override
@@ -132,10 +139,16 @@ func fairy_lights(a: Vector3, b: Vector3, n: int, sag: float, cols: Array) -> vo
 		tw.tween_property(s, "modulate:a", 1.0, BLINK)
 
 
+## หน้าต่างกลางคืนพร้อมม่าน (โมเดลเดียวกับในห้องหอ) — pos = กลางบาน
+func night_window(pos: Vector3, k: float = 1.4) -> void:
+	quad(Tex.view(true), pos, 0, 32.0 / k, true)
+	mdl("window_set", pos + Vector3(0, 0, 0.01), {"scale": k})
+
+
 ## ห้องมุมหนึ่ง: พื้นไม้ ผนัง บัว
 func room(wall_c: Color, w: float = 9.0, d: float = 5.0) -> void:
-	box(Vector3(w, 0.3, d), Vector3(0, -0.15, 0), mat(Tex.floor_wood(), 32), false)
-	var wm := mat(Tex.wall(wall_c), 32)
+	box(Vector3(w, 0.3, d), Vector3(0, -0.15, 0), mat(Tex.floor_wood()), false)
+	var wm := mat(Tex.wall(wall_c))
 	box(Vector3(w, 4.4, 0.2), Vector3(0, 2.2, -d * 0.5), wm, false)
 	for s in [-1.0, 1.0]:
 		box(Vector3(0.2, 4.4, d), Vector3(s * w * 0.5, 2.2, 0), wm, false)

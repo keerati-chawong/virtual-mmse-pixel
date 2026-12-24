@@ -189,11 +189,11 @@ func _night_game(o: String) -> void:
 func _night_review(_o: String) -> void:
 	await _night_scene("night_review")
 	await until(func(): return main.current.game != null, 8, "game")
-	main.current.game.auto = false
-	await wait(0.6)
-	await shot("question")
 	var g = main.current.game
-	g.pick(1 - g.qs[0].ok)
+	g.auto = false
+	await wait(1.0)      # ข้อแรกอาจถูกตอบอัตโนมัติไปแล้ว รอให้จบก่อน
+	await shot("question")
+	g.pick(1 - g.qs[g.i].ok)
 	await wait(0.4)
 	await shot("wrong")
 	g.auto = true

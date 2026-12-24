@@ -21,11 +21,9 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 9 * 60)
-	env.tonemap_exposure = 0.9
-	env.ambient_light_energy = 0.4
+	light_rig("room")
 	cam_offset = Vector3(0, 5.2, 10.2)
 	cam_y = 0.9
-	post.set_shader_parameter("focus_center", 0.56)
 	var sc := M.scn()
 	plook = _patient_look(sc)
 	if M.is_comm():
@@ -53,11 +51,11 @@ func _patient_look(sc: Dictionary) -> Dictionary:
 # ฉาก
 # ============================================================
 func _build_ward() -> void:
-	env.background_color = Color("dfeaf3")
-	env.ambient_light_color = Color("f2f6ff")
-	box(Vector3(10.0, 0.3, 6.0), Vector3(0, -0.15, -0.2), mat(Tex.floor_tile(Color("cddbe5"), Color("b9cad8")), 32), false)
+	sky(Color("9db7d2"))
+	sun.light_energy = 0.44   # หอผู้ป่วยมีแต่สีขาว ลดแสงให้เห็นลายพื้นและขอบผนัง
+	box(Vector3(10.0, 0.3, 6.0), Vector3(0, -0.15, -0.2), mat(Tex.floor_tile(Color("c3d6e0"), Color("aac3d2"))), false)
 	walk_floor(Vector2(9, 5), Vector3(0, 0, -0.2))
-	var wall_m := mat(Tex.wall(Color("d3ebe6")), 32)
+	var wall_m := mat(Tex.wall(Color("d3ebe6")))
 	box(Vector3(10.4, 3.0, 0.2), Vector3(0, 1.5, -2.6), wall_m)
 	box(Vector3(0.2, 3.0, 6.0), Vector3(-5.1, 1.5, -0.2), wall_m)
 	box(Vector3(0.2, 3.0, 6.0), Vector3(5.1, 1.5, -0.2), wall_m)
@@ -65,32 +63,23 @@ func _build_ward() -> void:
 	box(Vector3(10.0, 0.06, 0.06), Vector3(0, 0.92, -2.47), flat(Color("5f9aa8")), false)
 	block(Vector3(10, 1, 0.2), Vector3(0, 0.5, 2.6))
 	# เตียงผู้ป่วยเตียง 12 (ผู้ป่วยนั่งพิงหัวเตียง)
-	var metal := flat(Color("8fa9c2"))
-	box(Vector3(1.3, 0.5, 2.3), Vector3(1.4, 0.25, -1.35), metal)
-	box(Vector3(1.24, 0.16, 2.2), Vector3(1.4, 0.56, -1.35), mat(Tex.sheet(), 32), false)
-	box(Vector3(1.3, 0.9, 0.08), Vector3(1.4, 0.7, -2.45), flat(Color("5f84aa")), false)
-	box(Vector3(0.7, 0.14, 0.4), Vector3(1.4, 0.7, -2.15), mat(Tex.sheet(), 32), false)
+	var metal := flat(Color("c8ced6"))
+	mdl("hospital_bed", Vector3(1.4, 0, -1.35), {"paint": Color("7fb4e2"), "solid": Vector3(1.3, 0.7, 2.3)})
 	patient = npc(plook, Vector3(1.4, 0.3, -1.65), "down")
 	patient.collision_layer = 0
-	box(Vector3(1.28, 0.14, 1.1), Vector3(1.4, 0.68, -0.72), mat(Tex.fabric(Color("6fa8dc"), Color("a9cff0"), 4), 32), false)   # ผ้าห่ม
-	box(Vector3(1.3, 0.5, 0.06), Vector3(1.4, 0.45, -0.22), flat(Color("5f84aa")), false)
-	# โต๊ะคร่อมเตียง + อุปกรณ์ MMSE
-	box(Vector3(0.9, 0.05, 0.45), Vector3(0.25, 0.86, -0.9), flat(Color("e8dcc8")))
-	box(Vector3(0.06, 0.84, 0.06), Vector3(-0.15, 0.42, -0.9), metal, false)
-	prop(Tex.books(), Vector3(0.1, 0.89, -0.95), 0.02)
-	# เสาน้ำเกลือ ตู้ข้างเตียง ม่านกั้น
-	box(Vector3(0.05, 2.0, 0.05), Vector3(2.35, 1.0, -2.0), metal, false)
-	box(Vector3(0.22, 0.32, 0.06), Vector3(2.35, 1.85, -2.0), flat(Color("d6f0f7")), false)
-	box(Vector3(0.6, 0.8, 0.5), Vector3(-0.2, 0.4, -2.2), mat(Tex.wood(Color("c9a77e")), 32))
-	prop(Tex.plant(), Vector3(4.5, 0, -2.0), 0.03)
+	mdl("overbed_table", Vector3(0.25, 0, -0.9), {"solid": Vector3(0.9, 0.9, 0.45)})
+	mdl("iv_stand", Vector3(0.52, 0, -2.15))
+	mdl("monitor", Vector3(2.35, 1.6, -2.5), {"glow": 1.0})
+	mdl("bedside", Vector3(2.75, 0, -2.2), {"solid": Vector3(0.6, 0.8, 0.5)})
+	mdl("plant", Vector3(4.55, 0, -2.0))
+	mdl("wheelchair", Vector3(4.3, 0, 0.9), {"rot": -50.0})
 	box(Vector3(0.04, 0.04, 4.6), Vector3(-1.2, 2.7, -0.3), metal, false)
-	box(Vector3(0.06, 2.4, 1.6), Vector3(-1.2, 1.4, -1.6), mat(Tex.fabric(Color("9fd0dc"), Color("c6e6ee"), 6), 32), false)
+	mdl("curtain", Vector3(-1.2, 0.08, -1.6))
 	# เตียงข้าง ๆ (มีผู้ป่วยอีกคน) — ให้หอผู้ป่วยดูมีชีวิต
-	box(Vector3(1.3, 0.5, 2.3), Vector3(-3.2, 0.25, -1.35), metal)
-	box(Vector3(1.24, 0.16, 2.2), Vector3(-3.2, 0.56, -1.35), mat(Tex.sheet(), 32), false)
+	mdl("hospital_bed", Vector3(-3.2, 0, -1.35), {"paint": Color("f0b392"), "solid": Vector3(1.3, 0.7, 2.3)})
+	mdl("iv_stand", Vector3(-4.2, 0, -2.0), {"rot": 180.0})
 	var other := Chars.patient()
 	npc(other, Vector3(-3.2, 0.3, -1.7), "down").collision_layer = 0
-	box(Vector3(1.28, 0.14, 1.2), Vector3(-3.2, 0.68, -0.72), mat(Tex.fabric(Color("e8a07e"), Color("f6c9b0"), 4), 32), false)
 	var nurse := {"hair": "bun", "hair_c": 0, "skin": 1, "eyes": 2, "outfit": "scrub_sky", "bottom": "pants", "hat": "scrub"}
 	wander(nurse, [Vector3(-4.4, 0, 0.6), Vector3(-2.0, 0, 0.4), Vector3(-2.0, 0, 0.9)], 0.4, Vector2(2.0, 4.0))
 	# ของบนผนังที่ใช้ตรวจคำตอบ
@@ -99,7 +88,7 @@ func _build_ward() -> void:
 	quad(Tex.mmse_calendar(M.scn().get("cal", "")), Vector3(-0.2, 1.45, -2.49), 0, 30)
 	board("%s · %s · เตียง 12" % [M.scn().get("hospital", M.scn().ward), M.scn().get("floor", "ชั้น 5")], Vector3(1.4, 2.35, -2.45), Vector2(2.6, 0.38), Color("2f6fb8"), 13)
 	omni(Vector3(3.6, 1.6, -1.9), Color("d8ecff"), 0.5, 3.2)
-	omni(Vector3(0.6, 2.6, -0.4), Color("fff6e8"), 0.3, 6.0)
+	omni(Vector3(0.6, 2.6, -0.4), Color("fff0d8"), 0.22, 6.0)
 	light_shaft(Vector3(3.4, 0.9, -1.5), Vector2(0.7, 2.4), Vector3(-50, 0, 0), Color(0.85, 0.92, 1.0, 0.05))
 	add_item("calendar", "ปฏิทิน", AABB(Vector3(-0.7, 0.9, -2.55), Vector3(1.0, 1.1, 0.3)), Vector3(-0.2, 0, -1.4))
 	add_item("window", "หน้าต่าง (ดูฤดู)", AABB(Vector3(2.8, 1.0, -2.55), Vector3(1.6, 1.3, 0.3)), Vector3(3.4, 0, -1.4))
@@ -110,57 +99,58 @@ func _build_ward() -> void:
 
 
 func _build_home() -> void:
-	env.background_color = Color("a8daf5")
-	env.ambient_light_color = Color("f4f7ff")
-	sun.light_energy = 0.8
-	island(Vector2(26, 14), Vector3(0, 0, -1.0), mat(Tex.dirt(), 32), 0.6)
-	box(Vector3(26, 0.05, 4.0), Vector3(0, 0.0, 4.0), mat(Tex.grass(), 32), false)
+	sky(Color("a8daf5"))
+	light_rig("day")
+	backdrop(Tex.hills(), Vector3(0, -0.6, -8.2), 6.0)
+	island(Vector2(26, 14), Vector3(0, 0, -1.0), gnd(Tex.dirt()), 0.6)
+	box(Vector3(26, 0.05, 4.0), Vector3(0, 0.0, 4.0), gnd(Tex.grass()), false)
 	walk_floor(Vector2(9, 5), Vector3(0, 0, -0.2))
 	block(Vector3(9, 1, 0.2), Vector3(0, 0.5, 2.3))
 	block(Vector3(0.2, 1, 5), Vector3(-4.5, 0.5, -0.2))
 	block(Vector3(0.2, 1, 5), Vector3(4.5, 0.5, -0.2))
 	# บ้านไม้ยกพื้น: ใต้ถุนเปิดโล่ง เสาไม้ + พื้นชั้นบน
-	var post_m := mat(Tex.wood(Color("7a5236")), 32)
+	var post_m := mat(Tex.wood(Color("7a5236")))
 	for px in [-3.6, -1.2, 1.2, 3.6]:
 		for pz in [-2.4, 0.0]:
 			box(Vector3(0.18, 2.2, 0.18), Vector3(px, 1.1, pz), post_m, pz < -1.0)
 	box(Vector3(8.0, 0.16, 3.0), Vector3(0, 2.28, -1.2), post_m, false)
-	box(Vector3(8.0, 2.0, 0.12), Vector3(0, 3.36, -2.6), mat(Tex.planks(Color("b98352")), 32), false)
-	gable(Vector3(0, 4.36, -1.3), 8.8, 3.6, 1.3, mat(Tex.zinc(Color("8fa3b4")), 32))
-	box(Vector3(8.0, 0.9, 0.08), Vector3(0, 0.45, -2.55), mat(Tex.planks(Color("a5693f")), 32), false)   # ฝากั้นใต้ถุนด้านหลัง
+	box(Vector3(8.0, 2.0, 0.12), Vector3(0, 3.36, -2.6), mat(Tex.planks(Color("b98352"))), false)
+	gable(Vector3(0, 4.36, -1.3), 8.8, 3.6, 1.3, mat(Tex.zinc(Color("8fa3b4"))))
+	box(Vector3(8.0, 0.9, 0.08), Vector3(0, 0.45, -2.55), mat(Tex.planks(Color("a5693f"))), false)   # ฝากั้นใต้ถุนด้านหลัง
 	# แคร่ไม้ไผ่ (ผู้สูงอายุนั่ง)
-	var bamboo := mat(Tex.wood(Color("d9b36a")), 32)
-	box(Vector3(2.0, 0.08, 1.1), Vector3(2.4, 0.48, -1.2), bamboo, false)
-	for lx in [1.5, 3.3]:
-		for lz in [-1.65, -0.75]:
-			box(Vector3(0.08, 0.48, 0.08), Vector3(lx, 0.24, lz), bamboo, false)
+	var bamboo := mat(Tex.wood(Color("d9b36a")))
+	mdl("bamboo_bed", Vector3(2.4, 0, -1.2), {"scale": Vector3(1.08, 1.0, 1.1)})
 	patient = npc(plook, Vector3(2.4, 0.12, -1.25), "down")
 	patient.collision_layer = 0
 	block(Vector3(2.0, 1.0, 1.1), Vector3(2.4, 0.5, -1.2))
 	# โต๊ะเตี้ย อุปกรณ์ + กระติกน้ำ
 	box(Vector3(0.8, 0.05, 0.5), Vector3(0.7, 0.42, -1.0), bamboo)
-	prop(Tex.books(), Vector3(0.6, 0.45, -1.05), 0.02)
-	prop(Tex.water_jar(), Vector3(-3.1, 0, -1.9), 0.04)
+	mdl("books", Vector3(0.6, 0.45, -1.05), {"scale": 0.8})
+	mdl("water_jar", Vector3(-3.1, 0, -1.9))
+	mdl("water_jar", Vector3(-3.75, 0, -1.5), {"scale": 0.8})
+	mdl("stove", Vector3(-0.2, 0, -2.0), {"glow": 0.6})
 	# อสม. นั่ง/ยืนอยู่ด้วย + ไก่ + หมา
 	var vhv := {"hair": "bun", "hair_c": 0, "skin": 2, "eyes": 1, "outfit": "comm_vest", "bottom": "pants"}
 	npc(vhv, Vector3(3.3, 0, 0.7), "side", true).collision_layer = 0
 	for c in [[Vector3(-2.4, 0, 0.8), false], [Vector3(-1.6, 0, 1.4), true], [Vector3(3.4, 0, 1.2), false]]:
-		peck(prop(Tex.chicken(c[1]), c[0], 0.035), 0.9)
-	prop(Tex.dog(true), Vector3(-2.6, 0, -1.7), 0.035)
+		peck(prop(Tex.chicken(c[1]), c[0], Walker.PX), 0.9)
+	prop(Tex.dog(true), Vector3(-2.6, 0, -1.7), Walker.PX)
 	# ของที่ใช้ตรวจคำตอบ: ปฏิทินแขวนเสา ป้ายบ้านเลขที่
 	quad(Tex.mmse_calendar(), Vector3(-1.2, 1.5, 0.1), 0, 34)
-	board(D.HOME_ADDR, Vector3(-2.4, 1.85, -2.48), Vector2(2.4, 0.36), Color("6a4030"), 12)
+	board(D.HOME_ADDR, Vector3(-2.9, 2.3, 0.36), Vector2(2.0, 0.34), Color("6a4030"), 12)
 	# รอบนอก: ต้นไม้ กล้วย ทุ่งหญ้า ให้ไม่โล่ง
 	for tx in [-9.0, -6.2, 6.0, 9.2]:
-		sway(prop(Tex.tree(int(absf(tx)) % 3), Vector3(tx, 0, -3.4), 0.06), 1.0, 0.9)
+		sway(mdl(["tree_a", "tree_b", "tree_c"][int(absf(tx)) % 3], Vector3(tx, 0, -3.6), {"rot": tx * 40.0}), 0.6, 0.9)
 	for bx in [-5.2, 5.4]:
-		sway(prop(Tex.banana(), Vector3(bx, 0, -1.2), 0.05), 2.0)
+		sway(mdl("banana", Vector3(bx, 0, -1.4), {"rot": bx * 30.0}), 1.6)
 	for bx in [-7.0, -3.5, 3.0, 7.5]:
-		prop(Tex.bush(), Vector3(bx, 0, 2.6), 0.045)
+		mdl("bush", Vector3(bx, 0, 2.8), {"rot": bx * 40.0})
+	scatter("grass_tuft", 90, Rect2(-12, 2.3, 24, 3.5), 21, 0.8, 1.5, {"shadow": false})
+	scatter("grass_tuft", 50, Rect2(-12, -7, 24, 3.4), 22, 0.8, 1.5, {"shadow": false})
 	leaves(Vector3(0, 3.0, -2.0), Vector3(6.0, 0.4, 1.0), 6)
 	add_item("calendar", "ปฏิทินแขวนเสา", AABB(Vector3(-1.7, 1.0, 0.0), Vector3(1.0, 1.0, 0.3)), Vector3(-1.2, 0, 0.7))
 	add_item("window", "มองออกไปข้างนอก (ดูฤดู)", AABB(Vector3(-4.4, 0.0, 1.4), Vector3(2.0, 2.0, 0.8)), Vector3(-3.4, 0, 1.0))
-	add_item("ward", "ป้ายบ้านเลขที่", AABB(Vector3(-3.6, 1.6, -2.6), Vector3(2.4, 0.5, 0.3)), Vector3(-2.4, 0, -1.6))
+	add_item("ward", "ป้ายบ้านเลขที่", AABB(Vector3(-3.9, 2.05, 0.2), Vector3(2.0, 0.5, 0.3)), Vector3(-2.9, 0, 0.8))
 	cam_clamp = Rect2(0.4, -0.4, 1.4, 0.6)
 	spawn_player(Vector3(1.0, 0, 0.4), G.cur_look())
 	player.face("side")
@@ -876,7 +866,7 @@ func _result(interp: Dictionary) -> void:
 
 	var v := UI.vbox(10)
 	var top := UI.hbox(18)
-	top.add_child(UI.title("⭐".repeat(stars) + "☆".repeat(3 - stars), 40, UI.GOLD))
+	top.add_child(UI.head("⭐".repeat(stars) + "☆".repeat(3 - stars), 40, UI.GOLD))
 	var tv := UI.vbox(2)
 	tv.add_child(UI.head("คะแนนที่คุณบันทึก %d / %d · คะแนนที่ควรได้ %d" % [tot.given, M.max_score(), tot.truth], 21))
 	tv.add_child(UI.label("บันทึกตรง %d จาก %d จุด · ได้เหรียญ 🪙 +%d" % [tot.match, tot.rows, earned], 17, UI.INK_2, true))

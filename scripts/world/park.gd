@@ -16,59 +16,52 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 17 * 60 + 40)
-	env.background_color = Color("f4a888")
-	env.ambient_light_color = Color("ffd8c0")
-	env.ambient_light_energy = 0.5
-	sun.light_color = Color("ffb27a")
-	sun.light_energy = 0.9
-	sun.rotation_degrees = Vector3(-22, 32, 0)
+	sky(Color("f4a888"))
+	light_rig("evening")
 	cam_offset = Vector3(0, 5.8, 11.4)
 	cam_clamp = Rect2(-6.0, -0.2, 12.0, 0.6)
 	cam_y = 1.2
 
 	# พื้นหญ้ากว้าง + ทางเดินริมบึง
-	box(Vector3(W, 0.3, 22), Vector3(0, -0.15, 2.0), mat(Tex.grass(), 32), false)
-	box(Vector3(W, 0.02, 2.2), Vector3(0, 0.01, 0.5), mat(Tex.paving(Color("d9c8a8")), 32), false)
+	box(Vector3(W, 0.3, 10.2), Vector3(0, -0.15, 3.05), gnd(Tex.grass()), false)
+	box(Vector3(W, 0.02, 2.2), Vector3(0, 0.01, 0.5), gnd(Tex.paving(Color("d9c8a8"))), false)
 	walk_floor(Vector2(22, 4.4), Vector3(0, 0, 0.3))
 	block(Vector3(22, 2, 0.2), Vector3(0, 1, 2.5))
 	block(Vector3(22, 2, 0.2), Vector3(0, 1, -1.9))
 	block(Vector3(0.2, 2, 4.4), Vector3(-10.4, 1, 0.3))
 	block(Vector3(0.2, 2, 4.4), Vector3(10.4, 1, 0.3))
 	# บึง (น้ำ) + ขอบหิน + แสงระยิบ
-	box(Vector3(W, 0.1, 12), Vector3(0, -0.12, -8.0), flat(Color("5fa6d8")), false)
-	box(Vector3(W, 0.16, 0.3), Vector3(0, 0.0, -2.05), flat(Color("b8b0a0")), false)
-	for i in 26:
-		var g := prop(Tex.puff(), Vector3(randf_range(-26, 26), -0.04, randf_range(-12, -2.6)), 0.025)
-		g.rotation_degrees.x = -90
-		g.modulate = Color(1.0, 0.9, 0.7, 0.55)
-		g.shaded = false
-		drift(g, Vector3(randf_range(-0.2, 0.2), 0, 0), -30.0, 30.0)
+	var water := box(Vector3(W, 0.1, 16), Vector3(0, -0.12, -10.0), flat(Color("5fa6d8")), false)
+	var wm := ShaderMaterial.new()
+	wm.shader = preload("res://assets/shaders/water.gdshader")
+	water.material_override = wm
+	box(Vector3(W, 0.16, 0.3), Vector3(0, 0.0, -2.05), mat(Tex.concrete(Color("c2b8a6"))), false)
+	scatter("rock", 60, Rect2(-24, -2.5, 48, 0.4), 11, 0.5, 1.1, {"y": -0.1})
+	for x in [-13.0, -7.0, 0.6, 8.4, 13.4]:
+		mdl("reeds", Vector3(x, -0.08, -2.5))
+	for x in [-10.5, -5.6, 2.6, 5.4, 11.4]:
+		mdl("lotus", Vector3(x, -0.06, -3.6 - absf(sin(x)) * 1.6), {"rot": x * 60.0, "shadow": false})
 	# ดวงอาทิตย์ตกที่ขอบฟ้า + เงาสะท้อน
 	var sun_s := prop(Tex.puff(), Vector3(4.0, 2.4, -19.0), 0.35)
 	sun_s.shaded = false
 	sun_s.modulate = Color(1.6, 1.2, 0.6)
-	var refl := prop(Tex.puff(), Vector3(4.0, -0.05, -9.0), 0.2)
-	refl.rotation_degrees.x = -90
-	refl.shaded = false
-	refl.scale = Vector3(0.6, 2.0, 1)
-	refl.modulate = Color(1.4, 1.0, 0.5, 0.5)
 	backdrop(Tex.hills(), Vector3(0, -0.1, -18.0), 2.6, Color(0.85, 0.7, 0.75))
 	# ต้นไม้ฝั่งตรงข้าม + ริมทาง
 	for i in 14:
-		var t := prop(Tex.tree(i % 3), Vector3(-26.0 + i * 4.0 + randf() * 1.2, 0, -14.0), 0.07)
-		t.modulate = Color(0.75, 0.7, 0.8)
-	for x in [-14.0, -9.0, -2.5, 6.5, 12.0, 17.0]:
-		sway(prop(Tex.tree(int(absf(x)) % 3), Vector3(x, 0, 3.6), 0.06), 1.0, 0.9)
-	for x in [-12.0, -6.0, 3.0, 9.5, 15.0]:
-		prop(Tex.bush(), Vector3(x, 0, 2.9), 0.045)
-		prop(Tex.flowers([Color("e86a8a"), Color("ffd36b"), Color("b48af0")][int(absf(x)) % 3]), Vector3(x + 1.2, 0, 2.8), 0.04)
+		mdl(["tree_a", "tree_b", "tree_c"][i % 3], Vector3(-26.0 + i * 4.0 + randf() * 1.2, 0, -16.5), {"scale": 1.2, "tint": Color(0.7, 0.62, 0.82), "shadow": false})
+	for x in [-15.0, -10.2, 11.0, 16.5]:
+		sway(mdl(["tree_a", "tree_b", "tree_c"][int(absf(x)) % 3], Vector3(x, 0, 3.7), {"rot": x * 47.0}), 0.6, 0.9)
+	for x in [-12.0, -6.0, -2.4, 3.0, 6.6, 9.0, 15.0]:
+		mdl("bush", Vector3(x, 0, 3.1), {"rot": x * 40.0})
+		mdl("flowers", Vector3(x + 1.2, 0, 2.9), {"paint": [Color("ff8fb0"), Color("ffd95a"), Color("c49cf0")][int(absf(x)) % 3]})
+	scatter("grass_tuft", 160, Rect2(-20, -1.7, 40, 8.0), 12, 0.8, 1.5, {"shadow": false}, [Rect2(-30, -0.7, 60, 2.4)])
 	# เสาไฟ (เปิดแล้ว)
 	for x in [-8.0, -2.0, 4.0, 10.0, -14.0, 16.0]:
-		prop(Tex.lamp_post(true), Vector3(x, 0, -1.6), 0.055)
-		omni(Vector3(x, 3.2, -1.3), Color("ffd08a"), 0.7, 3.2)
+		mdl("lamp_post", Vector3(x, 0, -1.6), {"glow": 1.3})
+		omni(Vector3(x, 3.1, -1.2), Color("ffc878"), 0.8, 4.0)
 	# เป็ดว่ายน้ำ · นก · ปลาโดด
 	for i in 4:
-		var d := prop(Tex.duck(i % 2), Vector3(-10.0 + i * 5.5, -0.02, -3.6 - (i % 2) * 1.4), 0.035)
+		var d := prop(Tex.duck(i % 2), Vector3(-10.0 + i * 5.5, -0.02, -3.6 - (i % 2) * 1.4), Walker.PX)
 		d.flip_h = i % 2 == 1
 		drift(d, Vector3(0.25 if i % 2 == 0 else -0.25, 0, 0), -24.0, 24.0, [Tex.duck(0), Tex.duck(1)], 0.01)
 	for k in 4:
@@ -82,7 +75,7 @@ func build() -> void:
 		[Vector3(9.5, 0, 1.1), Vector3(-9.5, 0, 1.0)], 0.7, Vector2(0.0, 0.8))
 	var walker := wander({"hair": "bun", "hair_c": 6, "skin": 2, "eyes": 0, "outfit": "elder", "bottom": "skirt", "hat": "none"},
 		[Vector3(-6.0, 0, 0.8), Vector3(2.0, 0, 0.9)], 0.3, Vector2(1.0, 3.0))
-	var dg := prop(Tex.dog(false), Vector3(-5.4, 0, 1.2), 0.035)
+	var dg := prop(Tex.dog(false), Vector3(-5.4, 0, 1.2), Walker.PX)
 	peck(dg, 0.8)
 	for i in 4:
 		var l := {"hair": ["bun", "short", "long", "bob"][i], "hair_c": [6, 0, 1, 2][i], "skin": i % 4, "eyes": 0,
@@ -91,20 +84,20 @@ func build() -> void:
 		a.collision_layer = 0
 		sway(a, 6.0, 2.2)
 	# ของที่ทำได้
-	prop(Tex.bench(), Vector3(-4.5, 0, -1.3), 0.05)
+	mdl("bench", Vector3(-4.5, 0, -1.3))
 	add_item("bench", "ม้านั่งริมบึง (ดูพระอาทิตย์ตก)", AABB(Vector3(-5.4, 0, -1.6), Vector3(1.8, 0.8, 0.6)), Vector3(-4.5, 0, -0.6), true)
-	box(Vector3(0.9, 0.8, 0.5), Vector3(1.5, 0.4, -1.4), mat(Tex.wood(Color("a5693f")), 32))
-	prop(Tex.umbrella(Color("4fa65e"), Color("fbfbf7")), Vector3(1.5, 0, -1.8), 0.055)
+	mdl("crate", Vector3(1.5, 0, -1.4), {"scale": Vector3(1.4, 1.6, 1.2), "solid": Vector3(0.9, 0.8, 0.5)})
+	mdl("umbrella", Vector3(1.5, 0, -1.75), {"paint": Color("4fa65e"), "paint2": Color("fbfbf7")})
 	add_sign("🐟 อาหารปลา 10 บาท", Vector3(1.5, 1.2, -1.1), 13, Color.WHITE, "btn")
 	add_item("fish", "ให้อาหารปลา", AABB(Vector3(0.9, 0, -1.7), Vector3(1.2, 1.0, 0.6)), Vector3(1.5, 0, -0.6), true)
-	prop(Tex.ice_cart(), Vector3(6.6, 0, -1.2), 0.05)
+	mdl("ice_cart", Vector3(6.6, 0, -1.2))
 	npc(Chars.vendor(1), Vector3(7.5, 0, -1.4), "side", true).collision_layer = 0
 	add_item("icecream", "รถไอติม", AABB(Vector3(6.0, 0, -1.6), Vector3(1.4, 1.2, 0.7)), Vector3(6.6, 0, -0.4), true)
 	add_item("photo", "จุดถ่ายรูป (วิวบึง)" , AABB(Vector3(-1.4, 0, -1.9), Vector3(1.0, 1.4, 0.4)), Vector3(-1.0, 0, -0.8), true)
 	board("📸 จุดชมวิว", Vector3(-1.0, 1.1, -1.85), Vector2(1.0, 0.3), Color("e0577a"), 12, 0.9)
-	box(Vector3(1.6, 0.02, 1.2), Vector3(9.4, 0.02, 1.6), flat(Color("e8c46a")), false)
+	mdl("tuktuk", Vector3(9.5, 0, 1.7), {"paint": Color("3f86d6"), "rot": 180.0, "glow": 0.8})
 	add_item("exit", "กลับหอ", AABB(Vector3(8.6, 0, 1.0), Vector3(1.6, 1.4, 1.2)), Vector3(9.0, 0, 1.4))
-	add_sign("🛺 กลับหอ", Vector3(9.4, 1.3, 1.6), 15, Color.WHITE, "btn")
+	add_sign("🛺 กลับหอ", Vector3(9.4, 2.15, 1.6), 15, Color.WHITE, "btn")
 
 	spawn_player(Vector3(-8.5, 0, 1.0), G.cur_look())
 	player.face("side")

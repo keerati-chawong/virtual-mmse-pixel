@@ -21,16 +21,16 @@ func scene() -> void:
 	s.rotation_degrees.x = -14
 	Models.put(world, "beanbag", Vector3(0.3, 0, 0.1), 0.0, 1.2)
 	# ชั้นวางของ + ตลับเกม
-	box(Vector3(2.0, 0.08, 0.4), Vector3(2.5, 1.75, -2.3), mat(Tex.wood(Color("dcb68c")), 32), false)
-	prop(Tex.books(), Vector3(2.0, 1.79, -2.2), 0.03)
+	box(Vector3(2.0, 0.08, 0.4), Vector3(2.5, 1.75, -2.3), mat(Tex.wood(Color("dcb68c"))), false)
+	mdl("books", Vector3(1.95, 1.79, -2.25), {"scale": 1.2})
 	prop(Tex.cat_pillow(), Vector3(2.6, 1.79, -2.2), 0.02)
-	prop(Tex.plant(), Vector3(3.2, 1.79, -2.2), 0.02)
-	box(Vector3(1.8, 0.7, 0.6), Vector3(2.6, 0.35, -2.1), mat(Tex.wood(Color("b88050")), 32), false)
+	mdl("plant", Vector3(3.2, 1.79, -2.25), {"scale": 0.6})
+	box(Vector3(1.8, 0.7, 0.6), Vector3(2.6, 0.35, -2.1), mat(Tex.wood(Color("b88050"))), false)
 	Models.put(world, "popcorn", Vector3(2.2, 0.7, -2.0), 0.0, 0.9)
-	quad(Tex.window(true), Vector3(0.1, 2.25, -2.47), 0, 30, true)
+	night_window(Vector3(0.1, 2.3, -2.48))
 	# เส้นไฟนีออนรอบผนัง
 	for n in [[Vector3(9.6, 0.05, 0.05), Vector3(0, 3.35, -2.42)], [Vector3(0.05, 0.05, 4.6), Vector3(-4.85, 3.35, 0)], [Vector3(0.05, 0.05, 4.6), Vector3(4.85, 3.35, 0)], [Vector3(9.6, 0.04, 0.04), Vector3(0, 0.2, -2.42)]]:
-		var m := flat(Color.WHITE)
+		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		box(n[0], n[1], m, false)
 		_neon.append(m)
@@ -43,6 +43,10 @@ func scene() -> void:
 	player.collision_layer = 0
 	player.shadow.visible = false
 	player.face("down")
+
+
+func auto_choice() -> int:
+	return force
 
 
 func tick(delta: float) -> void:

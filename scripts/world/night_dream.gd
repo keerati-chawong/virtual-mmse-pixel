@@ -6,6 +6,7 @@ const TOTAL := 10
 const FENCE_X := 0.6
 const ZONE := Vector2(1.05, 2.05)     # ช่วง x ที่แตะแล้วข้ามพ้น
 const GROUND := 0.42
+const CLOUD := Color("b4aadc")        # เมฆอมม่วง ให้เห็นแสงเงาเป็นก้อน
 
 var sheep: Node3D
 var state := ""                        # walk · jump · bump
@@ -24,7 +25,7 @@ func scene() -> void:
 	key = "dream"
 	cam_offset = Vector3(0, 3.0, 9.8)
 	cam_y = 1.75
-	env.background_color = Color("2a2560")
+	sky(Color("8574c4"))      # ช่องว่างระหว่างก้อนเมฆ
 	env.ambient_light_color = Color("c0b8ff")
 	env.ambient_light_energy = 0.34
 	sun.light_energy = 0.42
@@ -49,11 +50,11 @@ func scene() -> void:
 		sway(st, 12.0, 0.6 + (i % 4) * 0.2)
 	# พื้นเมฆ + เมฆลอยผ่าน
 	for i in 13:
-		Models.put(world, "cloud", Vector3(-7.8 + i * 1.3, -0.12 - (i % 2) * 0.05, 0.1 + (i % 3) * 0.4), i * 40.0, 0.85, false)
+		Models.put(world, "cloud", Vector3(-7.8 + i * 1.3, -0.12 - (i % 2) * 0.05, 0.1 + (i % 3) * 0.4), i * 40.0, 0.85, false, CLOUD)
 	for i in 9:
-		Models.put(world, "cloud", Vector3(-7.4 + i * 1.8, -0.35, -1.9 - (i % 2) * 0.7), i * 63.0, 1.15, false)
+		Models.put(world, "cloud", Vector3(-7.4 + i * 1.8, -0.35, -1.9 - (i % 2) * 0.7), i * 63.0, 1.15, false, CLOUD)
 	for i in 4:
-		var c := Models.put(world, "cloud", Vector3(-7 + i * 4.4, 1.9 + (i % 2) * 1.1, -5.6), 0.0, 0.8, false)
+		var c := Models.put(world, "cloud", Vector3(-7 + i * 4.4, 1.9 + (i % 2) * 1.1, -5.6), 0.0, 0.8, false, CLOUD)
 		drift(c, Vector3(0.25 + i * 0.06, 0, 0), -10.0, 10.0)
 	Models.put(world, "bed_cozy", Vector3(-3.3, 0.3, -0.4), 16.0, 0.8)
 	var l := G.cur_look()

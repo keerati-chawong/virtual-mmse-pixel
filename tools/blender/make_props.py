@@ -449,7 +449,7 @@ def desk_lamp():
     ball(0.03, (0.125, 0, 0.43), m, sub=1)
     cyl(0.17, 0.18, (-0.18, 0, 0.6), m, 0.05, n=18, rot=(0, 0.25, 0))
     ball(0.07, (-0.2, 0, 0.54), material("fff0c0", 4.0), sub=2)
-    save("desk_lamp")
+    save("study_lamp")
 
 
 def sheep():

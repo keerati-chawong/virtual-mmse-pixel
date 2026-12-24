@@ -17,7 +17,7 @@ func setup(args: Dictionary) -> void:
 
 
 func build() -> void:
-	env.background_color = Color("140a26")
+	sky(Color("140a26"))
 	env.ambient_light_color = Color("a98af0")
 	env.ambient_light_energy = 0.32
 	sun.light_energy = 0.0
@@ -25,7 +25,7 @@ func build() -> void:
 	cam_clamp = Rect2(0, 0, 0, 0)
 	cam_y = 1.45
 
-	box(Vector3(14, 0.2, 9), Vector3(0, -0.1, 0), mat(Tex.fabric(Color("4a2350"), Color("562a5c"), 6), 32), false)
+	box(Vector3(14, 0.2, 9), Vector3(0, -0.1, 0), mat(Tex.fabric(Color("4a2350"), Color("562a5c"), 6)), false)
 	Models.put(world, "tent_drape", Vector3(0, 0, -2.4))
 	for x in [-3.9, 3.9]:
 		Models.put(world, "tent_drape", Vector3(x, 0, 0.6), -90.0 * signf(x))
@@ -42,7 +42,7 @@ func build() -> void:
 	omni(Vector3(0, 3.0, -1.6), Color("9a6af0"), 0.9, 3.4)
 	# หีบ กองเทียน และไพ่ตั้งโชว์สองข้าง
 	for sx in [-1.0, 1.0]:
-		box(Vector3(0.9, 0.7, 0.6), Vector3(sx * 2.75, 0.35, -1.2), mat(Tex.wood(Color("7a4a34")), 32), false)
+		box(Vector3(0.9, 0.7, 0.6), Vector3(sx * 2.75, 0.35, -1.2), mat(Tex.wood(Color("7a4a34"))), false)
 		Models.put(world, "candles", Vector3(sx * 2.95, 0.7, -1.15), sx * 80.0, 1.2, false)
 		var q := quad(TarotArt.face("park" if sx < 0 else "movie"), Vector3(sx * 2.5, 0.98, -1.05), sx * -14.0, 170.0)
 		q.rotation_degrees.x = -8
