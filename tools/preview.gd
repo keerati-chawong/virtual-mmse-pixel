@@ -42,6 +42,23 @@ func run(m: Node, dir: String, scene: String, place: String) -> void:
 		return
 	G.goto(scene, args)
 	await get_tree().create_timer(2.2).timeout
+	if scene == "title":
+		await shot(dir, "title")
+		get_tree().quit()
+		return
+	if scene == "grill":
+		var g = main.current
+		g.dlg.visible = false
+		g.running = true
+		await get_tree().create_timer(1.6).timeout
+		await shot(dir, "grill")
+		g.cook = [1.0, 0.3]
+		g.stage = 1
+		g.score[0] = 12
+		await get_tree().create_timer(0.8).timeout
+		await shot(dir, "grill_2")
+		get_tree().quit()
+		return
 	await _close_all()
 	if scene == "assess":
 		main.current.dlg.visible = false

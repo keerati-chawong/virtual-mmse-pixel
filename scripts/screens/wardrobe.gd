@@ -102,7 +102,7 @@ func _ready() -> void:
 	# แท็บ 1: ชุด + ของแต่งตัว (เลื่อนขึ้นลงได้ถ้ายาวเกินจอ)
 	clothes_scroll = ScrollContainer.new()
 	clothes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	clothes_scroll.custom_minimum_size.y = Touch.list_h(470, 165)
+	clothes_scroll.custom_minimum_size.y = Touch.list_h(496, 165)
 	right.add_child(clothes_scroll)
 	tab_clothes = UI.vbox(5)
 	tab_clothes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -114,7 +114,8 @@ func _ready() -> void:
 	outfit_row = UI.flow(6)
 	tab_clothes.add_child(outfit_row)
 	bottom_row = UI.hbox(8)
-	tab_clothes.add_child(bottom_row)
+	bottom_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	left.add_child(bottom_row)
 	tab_clothes.add_child(_section("หมวก / ที่คาดผม"))
 	hat_row = UI.flow(6)
 	tab_clothes.add_child(hat_row)
@@ -137,7 +138,7 @@ func _ready() -> void:
 	tab_clothes.add_child(sa)
 	# แท็บ 2: หน้าตา
 	tab_face = UI.vbox(5)
-	tab_face.custom_minimum_size.y = Touch.list_h(470, 165)   # สูงเท่าแท็บชุด หน้าต่างไม่กระโดด
+	tab_face.custom_minimum_size.y = Touch.list_h(496, 165)   # สูงเท่าแท็บชุด หน้าต่างไม่กระโดด
 	right.add_child(tab_face)
 	tab_face.add_child(_section("ทรงผม"))
 	hair_row = UI.flow(6)
@@ -212,7 +213,7 @@ func _rebuild() -> void:
 		b.pressed.connect(func(): look.outfit = o.id; _rebuild())
 		outfit_row.add_child(b)
 	UI.clear(bottom_row)
-	bottom_row.visible = not male
+	bottom_row.visible = not male and tab < 2
 	bottom_row.add_child(UI.label("แบบ:", 15, UI.INK_2, true))
 	for bt in [["skirt", "กระโปรง"], ["pants", "กางเกง"]]:
 		var label: String = bt[1]

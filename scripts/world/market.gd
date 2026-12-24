@@ -57,7 +57,7 @@ func build() -> void:
 		box(Vector3(0.18, 3.6, 0.18), Vector3(x, 1.8, -1.0), flat(Color("4a3a30")))
 	for x in [-15.8, 15.8]:
 		box(Vector3(0.18, 3.6, 0.18), Vector3(x, 1.8, -1.0), flat(Color("4a3a30")), false)
-	board("🏮 ตลาดกังไนท์ 🏮", Vector3(0, 2.72, -4.36), Vector2(3.0, 0.5), Color("8a2a24"), 20, 0.0, Color("e0b23a"))
+	board("🏮 ตลาดกังไนท์ 🏮", Vector3(-1.4, 2.12, -4.2), Vector2(2.7, 0.46), Color("8a2a24"), 20, 0.0, Color("e0b23a"))
 	# โคมแดงห้อยแถวหน้า
 	for i in 6:
 		sway(mdl("lantern", Vector3(-7.0 + i * 2.8, 3.0, -1.35), {"glow": 1.1, "shadow": false}), 7.0, 1.3)

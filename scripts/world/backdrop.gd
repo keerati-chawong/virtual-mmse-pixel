@@ -14,9 +14,9 @@ var walker: Walker
 
 func build() -> void:
 	light_rig({"sunset": "evening", "night": "night"}.get(tod, "day"))
-	env.background_color = {"sunset": Color("ffc98f"), "night": Color("262c56")}.get(tod, Color("9fd3f0"))
+	sky({"sunset": Color("ffc98f"), "night": Color("262c56")}.get(tod, Color("9fd3f0")))
 	cam_offset = Vector3(0, 4.4, 13.6)
-	cam_y = 2.1
+	cam_y = 1.7
 	var night := tod == "night"
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.grass()), 0.7)
 	box(Vector3(W, 0.07, 1.9), Vector3(0, 0, ROAD_Z), gnd(Tex.paving(Color("d6c8ae"))), false)
@@ -50,7 +50,7 @@ func after_build() -> void:
 func set_progress(k: float) -> void:
 	if walker:
 		walker.position.x = lerpf(-7.4, GOAL_X - 1.4, k)
-	cam_focus = Vector3(lerpf(-2.6, 3.4, smoothstep(0.0, 1.0, k)), cam_y, 0)
+	cam_focus = Vector3(lerpf(-2.6, 3.8, smoothstep(0.0, 1.0, k)) if walker else 0.0, cam_y, 0)
 	cam.position = cam_focus + cam_offset
 	cam.look_at(cam_focus, Vector3.UP)
 
@@ -83,34 +83,34 @@ func _lamp(x: float, on: bool) -> void:
 
 # ---------- หน้าแรก: เรากับเพื่อนยืนหน้าคณะ ----------
 func _title_set() -> void:
-	cam_y = 2.7
+	cam_y = 1.15
+	cam_offset = Vector3(0, 3.6, 12.4)
 	facade(Vector3(-9.8, 0, -5.6), Vector3(8.6, 5.4, 2.4), Color("ead9bf"), Color("8a6fc4"))
 	facade(Vector3(9.8, 0, -5.6), Vector3(8.6, 5.4, 2.4), Color("e6e9ee"), Color("3f86d6"))
 	for x in [-5.0, 5.0]:
 		_tree(0, Vector3(x, 0, -2.4), 1.05)
 		mdl("bush", Vector3(x * 1.5, 0, -1.0), {"rot": x * 40.0})
 		_lamp(x * 1.32, false)
-	for x in [-3.4, 3.4]:
-		mdl("planter", Vector3(x, 0, -0.6))
+	box(Vector3(9.0, 0.05, 3.0), Vector3(0, 0, -0.6), gnd(Tex.paving(Color("d6c8ae"))), false)
+	for x in [-3.6, 3.6]:
+		mdl("planter", Vector3(x, 0, -0.4))
 	mdl("bench", Vector3(-8.3, 0, 0.2))
 	mdl("motorbike", Vector3(7.8, 0, 0.2), {"paint": Color("e86a8a"), "rot": 40.0})
 	leaves(Vector3(0, 4.0, -2.0), Vector3(7.0, 0.5, 1.0), 10)
-	set_progress(0.0)
 
 
-## สามคนยืนเรียงกันบนทางเท้า + ป้ายชื่อใต้เท้า
+## สามคนยืนเรียงกันบนทางเท้า + ป้ายชื่อเหนือหัว
 func title_people(list: Array) -> void:
 	for i in list.size():
 		var x := (i - (list.size() - 1) * 0.5) * 1.5
-		var w := _still(list[i][0], Vector3(x, 0, ROAD_Z + (0.3 if i == 1 else 0.0)))
-		_life.append({"k": "none", "n": w})
-		add_sign(list[i][1], Vector3(x, -0.12, ROAD_Z + 0.9), 17, UI.INK, "dialog").get_child(0).add_theme_constant_override("outline_size", 0)
+		_still(list[i][0], Vector3(x, 0, ROAD_Z - 0.5 + (0.3 if i == 1 else 0.0)))
+		add_sign(list[i][1], Vector3(x, 1.62 - (0.06 if i == 1 else 0.0), ROAD_Z - 0.5), 17, UI.INK, "dialog").get_child(0).add_theme_constant_override("outline_size", 0)
 
 
 # ---------- ฉากเดินทาง ----------
 func _route(night: bool) -> void:
-	for i in 4:
-		_lamp(-10.5 + i * 5.2, night)
+	for i in 3:
+		_lamp(-10.5 + i * 5.0, night)
 	for i in 3:
 		_tree(i + 1, Vector3(-10.0 + i * 4.4, 0, -2.6 - (i % 2)), 0.95)
 		mdl("bush", Vector3(-8.2 + i * 4.2, 0, -0.6), {"rot": i * 80.0})
@@ -118,16 +118,15 @@ func _route(night: bool) -> void:
 	mdl("bin", Vector3(-4.2, 0, 0.1), {"paint": Color("4fa65e")})
 	facade(Vector3(-12.5, 0, -6.4), Vector3(7.0, 5.0, 2.4), Color("e8d2b4"), Color("c9765a"), {"lit": 0.9 if night else 0.0})
 	facade(Vector3(-4.0, 0, -7.0), Vector3(6.0, 6.6, 2.4), Color("cfdbe4"), Color("4d86c4"), {"lit": 0.9 if night else 0.0})
-	var cars := [["tuktuk", Color("3f86d6")], ["car", Color("f0c14a")], ["pickup", Color("f3f1ea")]]
-	for i in cars.size():
-		drift(mdl(cars[i][0], Vector3(-16.0 + i * 12.0, 0.05, ROAD_Z + 1.9), {"paint": cars[i][1]}), Vector3(2.6, 0, 0), -26.0, 26.0, [], 0.012)
 
 func _goal(night: bool) -> void:
 	var x := GOAL_X + 1.0
+	if to in ["hospital", "faculty", "cinema", "home"]:   # ทางเดินเข้าอาคาร
+		box(Vector3(3.0, 0.06, 4.2), Vector3(x, 0, -1.3), gnd(Tex.paving(Color("d6c8ae"))), false)
 	var lit := 0.9 if night else 0.0
 	match to:
 		"hospital":
-			facade(Vector3(x, 0, -4.6), Vector3(9.0, 5.8, 2.4), Color("e6e9ee"), Color("3f86d6"), {"skip": [Vector3(x - 1.6, x + 1.6, 3.4)], "lit": lit})
+			facade(Vector3(x, 0, -4.6), Vector3(9.0, 5.8, 2.4), Color("d6dde8"), Color("3f86d6"), {"skip": [Vector3(x - 1.6, x + 1.6, 3.4)], "lit": lit})
 			mdl("glass_door", Vector3(x, 0, -3.36))
 			box(Vector3(4.4, 0.2, 1.8), Vector3(x, 2.6, -2.7), flat(Color("f6f7fa")), false)
 			board("โรงพยาบาลศรีนครินทร์", Vector3(x, 3.0, -1.9), Vector2(3.6, 0.5), Color("2f6fb8"), 18)

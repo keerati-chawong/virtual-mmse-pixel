@@ -17,7 +17,7 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 8 * 60)
-	env.background_color = Color("9fd3f0")
+	sky(Color("9fd3f0"))
 	env.glow_enabled = false
 	light_rig("day")
 	cam_offset = Vector3(0, 6.2, 13.2)
@@ -74,7 +74,7 @@ func _road(z0: float = 2.2) -> void:
 	box(Vector3(W, 0.08, 2.6), Vector3(0, 0.0, z0 + 1.3), gnd(Tex.asphalt()), false)
 	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0), flat(Color("d9d4ca")), false)
 	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0 + 2.7), flat(Color("d9d4ca")), false)
-	box(Vector3(W, 0.07, 3.0), Vector3(0, 0.0, z0 + 4.3), gnd(Tex.paving(Color("cfc4b0"))), false)   # ทางเท้าฝั่งตรงข้าม
+	box(Vector3(W, 0.07, 3.0), Vector3(0, 0.0, z0 + 4.3), gnd(Tex.paving(Color("c9bca4"))), false)   # ทางเท้าฝั่งตรงข้าม
 	for i in 32:
 		box(Vector3(1.0, 0.02, 0.1), Vector3(-31 + i * 2.0, 0.05, z0 + 1.4), flat(Color("f4f1e6")), false)
 	# ทางม้าลายหน้าทางเข้า
@@ -136,11 +136,11 @@ func _tree(kind: int, pos: Vector3, k: float = 1.0, amp: float = 0.6) -> MeshIns
 
 
 func _hospital() -> void:
-	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.paving(Color("cfc4b0"))), 0.7, mat(Tex.concrete(Color("b8b2a6"))))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.paving(Color("c9bca4"))), 0.7, mat(Tex.concrete(Color("b8b2a6"))))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
 	facade(Vector3(4.2, 0, -6.6), Vector3(7.0, 9.6, 2.0), Color("c9d6e4"), Color("4d86c4"))
-	facade(Vector3(0, 0, -4.7), Vector3(18.6, 5.8, 1.8), Color("e6e9ee"), Color("3f86d6"), {"solid": true, "skip": [Vector3(-3.0, 3.0, 3.4), Vector3(-5.2, -3.6, 9.0), Vector3(3.6, 5.2, 9.0)]})
+	facade(Vector3(0, 0, -4.7), Vector3(18.6, 5.8, 1.8), Color("dde2ea"), Color("3f86d6"), {"solid": true, "skip": [Vector3(-3.0, 3.0, 3.4), Vector3(-5.2, -3.6, 9.0), Vector3(3.6, 5.2, 9.0)]})
 	for sx in [-4.4, 4.4]:   # กากบาทโรงพยาบาล
 		box(Vector3(1.5, 1.5, 0.1), Vector3(sx, 3.6, -3.76), flat(Color("fbfbf7")), false)
 		box(Vector3(0.34, 1.1, 0.1), Vector3(sx, 3.6, -3.7), flat(Color("e0484a"), 0.25), false)
@@ -193,7 +193,7 @@ func _hospital_outskirts() -> void:
 	# ปีกอาคารซ้าย-ขวา + ตึกสูงอีกหลัง
 	facade(Vector3(-15.2, 0, -5.6), Vector3(10.0, 7.2, 3.0), Color("dfe5ee"), Color("3f86d6"))
 	facade(Vector3(-6.4, 0, -8.4), Vector3(6.0, 12.0, 2.4), Color("c3d0de"), Color("4d86c4"))
-	facade(Vector3(15.6, 0, -5.6), Vector3(11.0, 6.0, 3.0), Color("e6e9ee"), Color("3f86d6"), {"skip": [Vector3(11.8, 15.4, 3.4)]})
+	facade(Vector3(15.6, 0, -5.6), Vector3(11.0, 6.0, 3.0), Color("dde2ea"), Color("3f86d6"), {"skip": [Vector3(11.8, 15.4, 3.4)]})
 	# ห้องฉุกเฉิน (ขวา): หลังคายื่น + รถพยาบาลจอด
 	box(Vector3(5.6, 0.22, 3.0), Vector3(13.6, 2.6, -2.6), flat(Color("f6f7fa")), false)
 	for px in [11.0, 16.2]:
@@ -224,7 +224,7 @@ func _stilt_house(x: float, z: float, wall_c: Color, roof_c: Color) -> void:
 
 
 func _community() -> void:
-	env.background_color = Color("a8daf5")
+	sky(Color("a8daf5"))
 	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.grass()), 0.7)
 	# ทางดินหน้าหมู่บ้าน (เดินได้) + ร่องหญ้าริมทาง
 	box(Vector3(W, 0.07, 3.4), Vector3(0, 0.0, 1.6), gnd(Tex.dirt()), false)
@@ -345,7 +345,7 @@ func _faculty() -> void:
 		box(Vector3(5.0 - i * 0.4, 0.12, 0.45), Vector3(0, 0.06 + i * 0.12, -2.0 - i * 0.4), mat(Tex.concrete(Color("dcd6cb"))), false)
 	# ป้ายหินชื่อคณะ
 	box(Vector3(3.6, 0.9, 0.5), Vector3(-5.2, 0.45, -2.6), mat(Tex.concrete(Color("4d4a55"))))
-	add_sign("คณะพยาบาลศาสตร์\nมหาวิทยาลัยขอนแก่น", Vector3(-5.2, 0.55, -2.32), 15, Color.WHITE, "")
+	add_sign("คณะพยาบาลศาสตร์\nมหาวิทยาลัยขอนแก่น", Vector3(-5.2, 0.45, -2.34), 15, Color.WHITE, "").set_meta("mid", true)
 	# เสาธง + ธงชาติ
 	box(Vector3(0.08, 5.4, 0.08), Vector3(7.4, 2.7, -2.8), flat(Color("dfe6ee")), false)
 	quad(Tex.thai_flag(), Vector3(7.95, 4.9, -2.8), 0, 24)
@@ -557,7 +557,7 @@ func _evening_look(animated: bool) -> void:
 	set_quest("entrance", false)
 	if not animated:
 		light_rig("evening")
-		env.background_color = Color("f2a27e")
+		sky(Color("f2a27e"))
 		G.changed.emit()
 	for l in lamps:
 		set_glow(l, 1.3)
@@ -673,6 +673,7 @@ func _go_event(ev: String, with_friends: bool) -> void:
 
 
 func tick(delta: float) -> void:
+	skip_btn.modulate.a = 0.0 if dlg.visible else 1.0   # ไม่โผล่หลังกล่องบทสนทนา
 	for f in friends:
 		if is_instance_valid(f):
 			if not f.follow_target(delta):

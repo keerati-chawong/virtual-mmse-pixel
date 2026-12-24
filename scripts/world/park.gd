@@ -16,7 +16,7 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 17 * 60 + 40)
-	env.background_color = Color("f4a888")
+	sky(Color("f4a888"))
 	light_rig("evening")
 	cam_offset = Vector3(0, 5.8, 11.4)
 	cam_clamp = Rect2(-6.0, -0.2, 12.0, 0.6)

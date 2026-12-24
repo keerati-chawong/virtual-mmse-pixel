@@ -51,8 +51,9 @@ func _patient_look(sc: Dictionary) -> Dictionary:
 # ฉาก
 # ============================================================
 func _build_ward() -> void:
-	env.background_color = Color("dfeaf3")
-	box(Vector3(10.0, 0.3, 6.0), Vector3(0, -0.15, -0.2), mat(Tex.floor_tile(Color("cddbe5"), Color("b9cad8"))), false)
+	sky(Color("9db7d2"))
+	sun.light_energy = 0.44   # หอผู้ป่วยมีแต่สีขาว ลดแสงให้เห็นลายพื้นและขอบผนัง
+	box(Vector3(10.0, 0.3, 6.0), Vector3(0, -0.15, -0.2), mat(Tex.floor_tile(Color("c3d6e0"), Color("aac3d2"))), false)
 	walk_floor(Vector2(9, 5), Vector3(0, 0, -0.2))
 	var wall_m := mat(Tex.wall(Color("d3ebe6")))
 	box(Vector3(10.4, 3.0, 0.2), Vector3(0, 1.5, -2.6), wall_m)
@@ -87,7 +88,7 @@ func _build_ward() -> void:
 	quad(Tex.mmse_calendar(M.scn().get("cal", "")), Vector3(-0.2, 1.45, -2.49), 0, 30)
 	board("%s · %s · เตียง 12" % [M.scn().get("hospital", M.scn().ward), M.scn().get("floor", "ชั้น 5")], Vector3(1.4, 2.35, -2.45), Vector2(2.6, 0.38), Color("2f6fb8"), 13)
 	omni(Vector3(3.6, 1.6, -1.9), Color("d8ecff"), 0.5, 3.2)
-	omni(Vector3(0.6, 2.6, -0.4), Color("fff6e8"), 0.3, 6.0)
+	omni(Vector3(0.6, 2.6, -0.4), Color("fff0d8"), 0.22, 6.0)
 	light_shaft(Vector3(3.4, 0.9, -1.5), Vector2(0.7, 2.4), Vector3(-50, 0, 0), Color(0.85, 0.92, 1.0, 0.05))
 	add_item("calendar", "ปฏิทิน", AABB(Vector3(-0.7, 0.9, -2.55), Vector3(1.0, 1.1, 0.3)), Vector3(-0.2, 0, -1.4))
 	add_item("window", "หน้าต่าง (ดูฤดู)", AABB(Vector3(2.8, 1.0, -2.55), Vector3(1.6, 1.3, 0.3)), Vector3(3.4, 0, -1.4))
@@ -98,8 +99,9 @@ func _build_ward() -> void:
 
 
 func _build_home() -> void:
-	env.background_color = Color("a8daf5")
+	sky(Color("a8daf5"))
 	light_rig("day")
+	backdrop(Tex.hills(), Vector3(0, -0.6, -8.2), 6.0)
 	island(Vector2(26, 14), Vector3(0, 0, -1.0), gnd(Tex.dirt()), 0.6)
 	box(Vector3(26, 0.05, 4.0), Vector3(0, 0.0, 4.0), gnd(Tex.grass()), false)
 	walk_floor(Vector2(9, 5), Vector3(0, 0, -0.2))
@@ -135,7 +137,7 @@ func _build_home() -> void:
 	prop(Tex.dog(true), Vector3(-2.6, 0, -1.7), Walker.PX)
 	# ของที่ใช้ตรวจคำตอบ: ปฏิทินแขวนเสา ป้ายบ้านเลขที่
 	quad(Tex.mmse_calendar(), Vector3(-1.2, 1.5, 0.1), 0, 34)
-	board(D.HOME_ADDR, Vector3(-2.4, 1.85, -2.48), Vector2(2.4, 0.36), Color("6a4030"), 12)
+	board(D.HOME_ADDR, Vector3(-2.9, 2.3, 0.36), Vector2(2.0, 0.34), Color("6a4030"), 12)
 	# รอบนอก: ต้นไม้ กล้วย ทุ่งหญ้า ให้ไม่โล่ง
 	for tx in [-9.0, -6.2, 6.0, 9.2]:
 		sway(mdl(["tree_a", "tree_b", "tree_c"][int(absf(tx)) % 3], Vector3(tx, 0, -3.6), {"rot": tx * 40.0}), 0.6, 0.9)
@@ -148,7 +150,7 @@ func _build_home() -> void:
 	leaves(Vector3(0, 3.0, -2.0), Vector3(6.0, 0.4, 1.0), 6)
 	add_item("calendar", "ปฏิทินแขวนเสา", AABB(Vector3(-1.7, 1.0, 0.0), Vector3(1.0, 1.0, 0.3)), Vector3(-1.2, 0, 0.7))
 	add_item("window", "มองออกไปข้างนอก (ดูฤดู)", AABB(Vector3(-4.4, 0.0, 1.4), Vector3(2.0, 2.0, 0.8)), Vector3(-3.4, 0, 1.0))
-	add_item("ward", "ป้ายบ้านเลขที่", AABB(Vector3(-3.6, 1.6, -2.6), Vector3(2.4, 0.5, 0.3)), Vector3(-2.4, 0, -1.6))
+	add_item("ward", "ป้ายบ้านเลขที่", AABB(Vector3(-3.9, 2.05, 0.2), Vector3(2.0, 0.5, 0.3)), Vector3(-2.9, 0, 0.8))
 	cam_clamp = Rect2(0.4, -0.4, 1.4, 0.6)
 	spawn_player(Vector3(1.0, 0, 0.4), G.cur_look())
 	player.face("side")

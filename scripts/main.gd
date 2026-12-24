@@ -280,7 +280,13 @@ func _toast(msg: String) -> void:
 	toast_label.text = msg
 	toast_panel.visible = true
 	toast_panel.reset_size()
-	toast_panel.position = Vector2((size.x - toast_panel.size.x) * 0.5, 190 if is_instance_valid(ach_card) else 92)
+	# มีหน้าต่างเปิด → ชิดขอบล่าง ไม่ทับหัวหน้าต่าง · มีการ์ด Achievement → อยู่ใต้การ์ด
+	var y := 92.0
+	if get_tree().get_node_count_in_group("modal") > 0:
+		y = size.y - toast_panel.size.y - 10
+	elif is_instance_valid(ach_card):
+		y = 190.0
+	toast_panel.position = Vector2((size.x - toast_panel.size.x) * 0.5, y)
 	toast_panel.modulate.a = 1.0
 	move_child(toast_panel, get_child_count() - 1)
 	S.play("blip2")

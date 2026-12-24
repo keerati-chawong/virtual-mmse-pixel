@@ -153,6 +153,17 @@ class Mdl:
         self.cyl((pos[0], pos[1] + y, pos[2]), (pos[0], pos[1] + y + 0.004, pos[2]), r, r, shade(col, 0.55), kind, seg)
         return self
 
+    def turn(self, prof, col, seg=20, kind=STD):
+        """หมุนโปรไฟล์แบบเปิดปาก (จาน ชาม กระทะ): ไล่จากก้นด้านนอกขึ้นไปขอบ แล้วลงด้านใน ผิวหันถูกด้านทั้งนอกและใน"""
+        t = bmesh.new()
+        rows = [[t.verts.new(to_b((math.cos(i * math.tau / seg) * r, y, math.sin(i * math.tau / seg) * r))) for i in range(seg)] for r, y in prof]
+        for a, b in zip(rows, rows[1:]):
+            for i in range(seg):
+                j = (i + 1) % seg
+                t.faces.new((a[i], b[i], b[j], a[j]))
+        self._take(t, Matrix.Identity(4), col, kind, False)
+        return self
+
     def save(self, name):
         me = bpy.data.meshes.new(name)
         self.bm.to_mesh(me)
@@ -1122,6 +1133,90 @@ def bin(m):
     m.box((0, 0.74, 0), (0.48, 0.12, 0.46), shade("#ffffff", 0.82), PAINT, 0.04)
     m.box((0, 0.55, 0.205), (0.24, 0.08, 0.01), "#2c2d36", STD, 0)
     m.box((0, 0.3, 0.205), (0.16, 0.16, 0.01), "#fdfdfa", STD, 0)
+
+
+# ============================================================ โต๊ะหมูกะทะ (มองจากด้านบน ขยายใหญ่กว่าจริง: รัศมีเตา 1.85)
+@model
+def grill_pan(m):
+    m.turn([(1.35, 0.0), (1.72, 0.12), (1.85, 0.34), (1.85, 0.46), (1.6, 0.5)], "#a9694f", seg=28)          # เตาดินเผา
+    for i in range(14):                                                                                           # ถ่านแดงรอบขอบ
+        t = i * math.tau / 14 + 0.1
+        m.ball((math.cos(t) * 1.66, 0.5, math.sin(t) * 1.66), (0.13, 0.09, 0.11), "#4a4350" if i % 3 else "#ff8a3c", STD if i % 3 else GLOW, 1, 0.3)
+    m.turn([(1.5, 0.46), (1.6, 0.6), (1.6, 0.67), (1.53, 0.67), (1.5, 0.56)], "#c3c9d4", seg=28)                            # ขอบกระทะอะลูมิเนียม
+    for s in (-1, 1):                                                                                             # หูจับ
+        m.box((s * 1.72, 0.64, 0), (0.26, 0.07, 0.42), "#9aa2b2", STD, 0.03)
+    m.cyl((0, 0.5, 0), (0, 0.585, 0), 1.53, 1.53, "#cfa67a", STD, 28, False)                                     # น้ำซุป
+    for i in range(10):                                                                                           # มันลอยหน้าซุป
+        t = i * 0.63 + 0.25
+        r = 1.34 + 0.09 * (i % 3 - 1)
+        m.cyl((math.cos(t) * r, 0.585, math.sin(t) * r), (math.cos(t) * r, 0.592, math.sin(t) * r), 0.05 + 0.02 * (i % 2), 0.05, "#e8c79a", STD, 7, False)
+    prof = [(1.19, 0.56), (1.14, 0.68), (0.95, 0.82), (0.66, 0.93), (0.34, 0.99), (0.0, 1.01)]                    # โดม
+    for (r0, y0), (r1, y1), k in zip(prof, prof[1:], (0.8, 0.92, 1.0, 1.06, 1.1)):
+        m.cyl((0, y0, 0), (0, y1, 0), r0, r1, shade("#7b7f92", k), STD, 24, True, False)
+    for i in range(18):                                                                                           # ร่องบนโดม
+        t = i * math.tau / 18
+        pts = [(math.cos(t) * r, y + 0.012, math.sin(t) * r) for r, y in ((0.28, 1.0), (0.66, 0.93), (0.95, 0.82), (1.12, 0.69))]
+        m.tube(pts, 0.017, "#4d5064", STD, 4)
+    m.ball((0.02, 1.03, 0), (0.15, 0.07, 0.13), "#fff1df", STD, 1, 0.2)                                           # มันหมูบนยอด
+
+
+def _plate(m, r=0.62):
+    m.turn([(r * 0.62, 0.0), (r * 0.7, 0.04), (r, 0.11), (r * 0.97, 0.13), (r * 0.72, 0.07)], "#f4f6f9", seg=20)
+    m.cyl((0, 0.06, 0), (0, 0.075, 0), r * 0.74, r * 0.74, "#e3e9f1", STD, 20, False)
+    for i in range(16):                                                                                           # ลายขอบจานสีฟ้า
+        t = i * math.tau / 16
+        m.box((math.cos(t) * r * 0.86, 0.108, math.sin(t) * r * 0.86), (0.05, 0.012, 0.05), "#6fa8dc", STD, 0, rot=(0, -math.degrees(t), 0))
+
+
+@model
+def plate_pork(m):
+    _plate(m)
+    for i in range(7):
+        x, z = -0.3 + (i % 4) * 0.19, -0.13 + (i // 4) * 0.25 + 0.03 * (i % 2)
+        for j, (c, w) in enumerate((("#ee8f9a", 0.07), ("#fff0e6", 0.035), ("#f2a0a8", 0.06), ("#fff0e6", 0.03))):
+            m.box((x - 0.07 + j * 0.05, 0.12 + 0.015 * (i % 3) + 0.01 * j, z), (w, 0.035, 0.24), c, STD, 0.008, rot=(0, 14 - i * 5, 6))
+
+
+@model
+def plate_veg(m):
+    _plate(m)
+    for i in range(8):                                                                                            # ผักกาด
+        t = i * 0.785
+        m.ball((math.cos(t) * 0.24, 0.15, math.sin(t) * 0.2), (0.17, 0.09, 0.13), ("#7cc25e", "#a5d86e", "#5fae58")[i % 3], STD, 2, 0.4)
+    for x, z in ((-0.05, 0.02), (0.13, 0.08), (0.05, -0.12)):                                                    # เห็ด
+        m.cyl((x, 0.18, z), (x, 0.26, z), 0.03, 0.03, "#f8efe0", STD, 7)
+        m.ball((x, 0.27, z), (0.085, 0.05, 0.085), "#d9a878", STD, 1, 0, squash=0.8)
+    for i in range(3):                                                                                            # ข้าวโพดอ่อน
+        m.cyl((-0.3 + i * 0.07, 0.2, 0.2), (-0.18 + i * 0.07, 0.24, 0.02), 0.03, 0.015, "#f8d75c", STD, 7)
+
+
+@model
+def plate_egg(m):   # วุ้นเส้น + ไข่
+    _plate(m)
+    for i in range(12):
+        t = i * 0.52
+        m.tube([(math.cos(t) * 0.3 - 0.05, 0.11, math.sin(t) * 0.24), (math.cos(t + 1.3) * 0.17, 0.17, math.sin(t + 1.3) * 0.15), (math.cos(t + 2.4) * 0.26, 0.13, math.sin(t + 2.4) * 0.2)], 0.018, ("#f7ecd2", "#ead9b4")[i % 2], STD, 4)
+    m.ball((0.16, 0.2, 0.06), (0.15, 0.13, 0.12), "#fbf3e6", STD, 2)
+    m.ball((-0.16, 0.18, 0.08), (0.14, 0.12, 0.12), "#e9b98e", STD, 2)
+
+
+@model
+def sauce_bowl(m):   # น้ำจิ้มสุกี้
+    m.turn([(0.2, 0.0), (0.33, 0.12), (0.38, 0.24), (0.34, 0.25), (0.32, 0.18)], "#4d94d8", seg=16)
+    m.cyl((0, 0.2, 0), (0, 0.215, 0), 0.335, 0.335, "#d8482f", STD, 16, False)
+    for i in range(9):
+        t = i * 2.4
+        r = 0.05 + 0.027 * i
+        m.box((math.cos(t) * r, 0.222, math.sin(t) * r), (0.045, 0.012, 0.03), ("#fff0c8", "#6fbf57", "#f08a4c")[i % 3], STD, 0, rot=(0, i * 40, 0))
+
+
+@model
+def drink(m):   # ชาไทยเย็นใส่น้ำแข็ง
+    m.cyl((0, 0, 0), (0, 0.62, 0), 0.2, 0.25, "#ee9a4a", STD, 14, True)
+    m.turn([(0.25, 0.6), (0.265, 0.72), (0.235, 0.72), (0.23, 0.6)], "#eaf4fb", seg=14)
+    for x, z in ((-0.08, 0.03), (0.08, -0.05), (0.03, 0.11)):
+        m.box((x, 0.66, z), (0.12, 0.1, 0.12), "#e4f3fd", STD, 0.02, rot=(12, 30 * x * 10, 8))
+    m.cyl((0.08, 0.5, 0.05), (0.2, 1.0, -0.06), 0.022, 0.022, "#e5605f", STD, 7)
 
 
 def main():

@@ -77,6 +77,8 @@ func _layout() -> void:
 	var sm := Touch.short()
 	logo.visible = not sm
 	badge.visible = not sm
+	stage.cam_y = 0.35 if sm else 1.15   # จอเตี้ย: เงยฉากขึ้น ปุ่มจะได้ไม่บังตัวละคร
+	stage.set_progress(0.0)
 	t1.add_theme_font_size_override("font_size", 50 if sm else 64)
 	t2.add_theme_font_size_override("font_size", 28 if sm else 34)
 	for b in small_btns.get_children():

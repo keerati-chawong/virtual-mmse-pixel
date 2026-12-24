@@ -10,6 +10,8 @@ uniform float dof = 0.8;            // พิกเซลเบลอสูง�
 uniform float focus_dist = 12.0;
 uniform float focus_range = 5.0;
 uniform vec4 air : source_color = vec4(0.75, 0.86, 0.95, 1.0);
+uniform vec4 sky : source_color = vec4(0.6, 0.8, 0.95, 1.0);
+uniform bool use_sky = false;
 uniform float air_amount = 0.10;
 
 void vertex() {
@@ -71,5 +73,6 @@ void fragment() {
 		c *= 1.0 - clamp(e, 0.0, 1.0) * edge_strength * (1.0 - smoothstep(20.0, 34.0, dist));
 	}
 	c = mix(c, air.rgb, smoothstep(focus_dist + 3.0, focus_dist + 22.0, dist) * air_amount);
+	if (use_sky && texture(depth_tex, uv).r < 0.000001) c = sky.rgb;
 	ALBEDO = c;
 }

@@ -25,6 +25,10 @@ var looks: Array
 var score_labels: Array = []
 var timer_label: Label
 var dlg: Dialog
+var table: GrillTable       # โต๊ะ เตา จานอาหาร (3D)
+var ring: ColorRect         # วงล้อจังหวะ (assets/shaders/grill_ring.gdshader)
+var ring_m: ShaderMaterial
+var art: Control            # ชั้นที่วาดหมู ตะเกียบ ควัน ข้อความ
 var top: HBoxContainer
 var help: Label
 
@@ -48,7 +52,6 @@ var friend_slices: Array = []   # {p, owner, t}
 var smoke: Array = []
 var sticks: Array = []
 var pops: Array = []
-var veggies: Array = []
 
 
 func _ready() -> void:
@@ -59,6 +62,24 @@ func _ready() -> void:
 	la.outfit = "casual"; la.bottom = "pants"
 	ln.outfit = "casual"; ln.bottom = "skirt"
 	looks = [G.cur_look(), la, ln]
+	table = GrillTable.new()
+	table.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(table)
+	ring = ColorRect.new()
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring_m = ShaderMaterial.new()
+	ring_m.shader = preload("res://assets/shaders/grill_ring.gdshader")
+	ring_m.set_shader_parameter("grid", Vector2(W, H) * 2.0)
+	ring_m.set_shader_parameter("center", C * 2.0)
+	ring_m.set_shader_parameter("radius", RING_R * 2.0)
+	ring.material = ring_m
+	art = Control.new()
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.draw.connect(_draw_art)
+	add_child(ring)
+	add_child(art)
 	top = UI.hbox(14)
 	top.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -93,9 +114,6 @@ func _ready() -> void:
 	add_child(help)
 	dlg = Dialog.new()
 	add_child(dlg)
-	for i in 6:
-		var a := TAU * i / 6.0 + 0.3
-		veggies.append({"p": C + Vector2(cos(a), sin(a) * 0.62) * 54.0, "kind": i % 3})
 	_new_check(true)
 	_intro.call_deferred()
 
@@ -238,6 +256,11 @@ func _ai(delta: float) -> void:
 func _process(delta: float) -> void:
 	k = maxf(1.0, floorf(minf(size.x / W, size.y / H)))
 	origin = ((size - Vector2(W, H) * k) * 0.5).floor()
+	ring.position = origin
+	ring.size = Vector2(W, H) * k
+	table.fit(size.y / k)
+	for u in [["needle", needle], ["zone0", zone0], ["zone_w", zone_w], ["gold_w", gold_w], ["flash", flash], ["flash_c", flash_c]]:
+		ring_m.set_shader_parameter(u[0], u[1])
 	flash = maxf(0.0, flash - delta * 3.0)
 	if running:
 		time_left -= delta
@@ -273,7 +296,7 @@ func _process(delta: float) -> void:
 	timer_label.add_theme_color_override("font_color", Color("ff8a8a") if time_left < 10 and running else Color.WHITE)
 	for sl in score_labels:
 		sl[1].text = str(score[sl[0]])
-	queue_redraw()
+	art.queue_redraw()
 
 
 func _pop(p: Vector2, t: String, c: Color, life: float = 1.1, big: int = 0) -> void:
@@ -318,6 +341,7 @@ func _finish() -> void:
 	var back := ColorRect.new()
 	back.color = Color(0.08, 0.06, 0.04, 0.5)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	UI.modal(back)
 	add_child(back)
 	var cc := FitCenter.new()
 	back.add_child(cc)
@@ -339,45 +363,18 @@ func _finish() -> void:
 # วาด (canvas 320×180 ขยายแบบ pixel)
 # ============================================================
 func _r(x: float, y: float, w: float, h: float, c: Color) -> void:
-	draw_rect(Rect2(origin + Vector2(floorf(x), floorf(y)) * k, Vector2(w, h) * k), c)
+	art.draw_rect(Rect2(origin + Vector2(floorf(x), floorf(y)) * k, Vector2(w, h) * k), c)
 
-func _tex(t: Texture2D, p: Vector2) -> void:
-	draw_texture_rect(t, Rect2(origin + p.floor() * k, t.get_size() * k), false)
-
-func _arc(a0: float, a1: float, r: float, w: float, c: Color) -> void:
-	draw_arc(origin + C * k, r * k, a0, a1, maxi(8, int((a1 - a0) * 24)), c, w * k)
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("2b1a10"))
-	_tex(Px.cached("grill_table", _table_img), Vector2.ZERO)
-	for v in veggies:
-		var c: Color = [Color("8fd06a"), Color("f2d35a"), Color("e8e0d0")][v.kind]
-		_r(v.p.x - 3, v.p.y - 2, 6, 4, c)
-		_r(v.p.x - 2, v.p.y - 3, 4, 1, c.lightened(0.3))
-	# ชิ้นหมูของเพื่อน (ประดับข้างเตา)
+func _draw_art() -> void:
+	# ชิ้นหมูของเพื่อนบนข้างเตา + ชิ้นของเราตรงกลางโดม (ใหญ่)
 	for who in [1, 2]:
 		var side := -1.0 if who == 1 else 1.0
 		for j in 2:
-			_draw_slice(C + Vector2(side * (24 + j * 2), -8 + j * 16), fmod(Time.get_ticks_msec() / 4000.0 + who * 0.3 + j * 0.5, 1.0) * 1.1, [Color("ff8aa0"), Color("8ad0ff")][who - 1], 0.8)
-	# ชิ้นของเรา ตรงกลางโดม (ใหญ่)
-	_draw_slice(C + Vector2(0, -2), cook[stage] if stage == 0 else cook[1], Color("ffd34d"), 1.4)
+			_draw_slice(C + Vector2(side * (25 + j * 2), -14 + j * 17), fmod(Time.get_ticks_msec() / 4000.0 + who * 0.3 + j * 0.5, 1.0) * 1.1, 1.0, who * 2 + j)
+	_draw_slice(C + Vector2(0, -7), cook[stage] if stage == 0 else cook[1], 1.5, 0)
 	for sm in smoke:
 		var a: float = 0.5 * (1.0 - sm.t / 1.2)
 		_r(sm.p.x, sm.p.y, 2, 2, Color(0.25, 0.25, 0.3, a + 0.2) if sm.burnt else Color(1, 1, 1, a))
-	# ---- วงล้อจังหวะ ----
-	_arc(0, TAU, RING_R, 7, Color(0.1, 0.06, 0.04, 0.75))
-	_arc(0, TAU, RING_R, 5, Color("4a3a30"))
-	_arc(zone0, zone0 + zone_w, RING_R, 5, Color("5fc46a"))
-	var gm := zone0 + zone_w * 0.5
-	_arc(gm - gold_w * 0.5, gm + gold_w * 0.5, RING_R, 7, Color("ffd34d"))
-	_arc(zone0 + zone_w, zone0 + zone_w + 0.12, RING_R, 5, Color("e0574f"))
-	if flash > 0:
-		_arc(0, TAU, RING_R + 4, 2, Color(flash_c, flash))
-	var tip := C + Vector2(cos(needle), sin(needle)) * (RING_R + 5)
-	var base := C + Vector2(cos(needle), sin(needle)) * (RING_R - 7)
-	draw_line(origin + base * k, origin + tip * k, Color("2b1a10"), 4 * k)
-	draw_line(origin + base * k, origin + tip * k, Color("fff6e6"), 2 * k)
-	draw_circle(origin + tip * k, 2.5 * k, Color("fff6e6"))
 	# ป้ายจังหวะตอนนี้
 	var f: Font = UI.font_bold
 	if running:
@@ -385,28 +382,28 @@ func _draw() -> void:
 		var sz := int(k * 6.5)
 		var w := f.get_string_size(lab, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 		var pos := origin + (C + Vector2(0, 30)) * k - Vector2(w * 0.5, 0)
-		draw_string_outline(f, pos, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(k * 1.6), Color("2b1a10"))
-		draw_string(f, pos, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color("ffd34d") if stage == 1 else Color.WHITE)
+		art.draw_string_outline(f, pos, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(k * 1.6), Color("2b1a10"))
+		art.draw_string(f, pos, lab, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color("ffd34d") if stage == 1 else Color.WHITE)
 		if combo >= 2:
 			var ct := "คอมโบ x%d" % combo
 			var cw := f.get_string_size(ct, HORIZONTAL_ALIGNMENT_LEFT, -1, int(k * 3.4)).x
 			var cp := origin + (C + Vector2(0, 40)) * k - Vector2(cw * 0.5, 0)
-			draw_string_outline(f, cp, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, int(k * 3.4), int(k * 1.4), Color("2b1a10"))
-			draw_string(f, cp, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, int(k * 3.4), Color("ffa04d"))
+			art.draw_string_outline(f, cp, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, int(k * 3.4), int(k * 1.4), Color("2b1a10"))
+			art.draw_string(f, cp, ct, HORIZONTAL_ALIGNMENT_LEFT, -1, int(k * 3.4), Color("ffa04d"))
 	# ตะเกียบ
 	for st in sticks:
 		var a: Vector2 = st.from.lerp(st.to, clampf(st.t / 0.15, 0, 1) if st.t < 0.15 else 1.0 - (st.t - 0.15) / 0.2)
 		var c := Color("d9b48a")
-		draw_line(origin + st.from * k, origin + a * k, c, k * 1.2)
-		draw_line(origin + (st.from + Vector2(3, 0)) * k, origin + (a + Vector2(2, 1)) * k, c.darkened(0.15), k * 1.2)
+		art.draw_line(origin + st.from * k, origin + a * k, c, k * 1.2)
+		art.draw_line(origin + (st.from + Vector2(3, 0)) * k, origin + (a + Vector2(2, 1)) * k, c.darkened(0.15), k * 1.2)
 	# ข้อความลอย
 	for pp in pops:
 		var sz := int(k * (4.2 if pp.big == 0 else (8.0 if pp.big == 3 else 3.6)))
 		var a := clampf(1.0 - (pp.t / pp.life - 0.6) / 0.4, 0, 1)
 		var pos: Vector2 = origin + pp.p * k
 		var w := f.get_string_size(pp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
-		draw_string_outline(f, pos - Vector2(w * 0.5, 0), pp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(k * 1.6), Color(0.1, 0.06, 0.04, a))
-		draw_string(f, pos - Vector2(w * 0.5, 0), pp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(pp.color, a))
+		art.draw_string_outline(f, pos - Vector2(w * 0.5, 0), pp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(k * 1.6), Color(0.1, 0.06, 0.04, a))
+		art.draw_string(f, pos - Vector2(w * 0.5, 0), pp.text, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(pp.color, a))
 
 
 ## ชิ้นหมู: v = ความสุก 0 ดิบ → 1 สุก → 2 ไหม้
@@ -417,51 +414,42 @@ func _cook_color(v: float) -> Color:
 		return Color("d89a62").lerp(Color("b8743c"), (v - 1.0) * 2.0)
 	return Color("3a2a26")
 
-func _draw_slice(p: Vector2, v: float, owner_c: Color, scale_: float = 1.0) -> void:
-	var lean := _cook_color(v)
-	var fat := lean.lerp(Color("fff4ea"), 0.6 if v < 1.0 else 0.35)
-	if v >= 1.5:
-		fat = Color("4a3a36")
-	var w := 16.0 * scale_
-	var h := 10.0 * scale_
-	var x := p.x - w * 0.5
-	var y := p.y - h * 0.5
-	_r(x - 1, y - 1, w + 2, h + 2, Color(0.1, 0.06, 0.05, 0.9))
-	_r(x, y, w, h, lean)
-	_r(x, y + h * 0.22, w, maxf(1, h * 0.18), fat)
-	_r(x, y + h * 0.62, w, 1, fat)
-	_r(x + 1, y, w - 2, 1, lean.lightened(0.2))
-	_r(x, y + h - 1, w, 1, owner_c)
+func _draw_slice(p: Vector2, v: float, scale_: float, shape: int) -> void:
+	var step := clampi(int(v * 5.0), 0, 9)
+	var t: Texture2D = Px.cached("slice_%d_%d" % [shape % 3, step], func(): return _slice_img(step / 5.0, shape % 3))
+	var sz := t.get_size() * 0.5 * scale_
+	art.draw_texture_rect(t, Rect2((origin + (p - sz * 0.5) * k).round(), sz * k), false)
 
 
-func _table_img() -> Image:
-	var img := Px.blank(W, H)
-	img.fill(Color("8a5a3a"))
-	for y in range(0, H, 12):
-		Px.r(img, 0, y, W, 1, Color("6e4629"))
-	# จานผัก/หมูด้านข้าง
-	for pl in [[40, 150], [280, 150], [46, 46], [274, 46]]:
-		Px.ell(img, pl[0], pl[1], 22, 12, Color("e8eef4"))
-		Px.ell(img, pl[0], pl[1], 18, 9, Color("fbfdff"))
-	for i in 5:
-		Px.r(img, 28 + i * 5, 146, 4, 8, Color("f4a3ae")); Px.r(img, 28 + i * 5, 148, 4, 1, Color("fff0ea"))
-	for i in 6:
-		Px.ell(img, 268 + (i % 3) * 8, 146 + (i / 3) * 6, 4, 3, Color("8fd06a") if i % 2 == 0 else Color("6fb85a"))
-	Px.ell(img, 46, 46, 12, 6, Color("f2d35a")); Px.ell(img, 274, 46, 12, 6, Color("e8e0d0"))
-	# เตา: ถ่านด้านนอก + ร่องน้ำซุป + โดม
-	Px.ell(img, C.x, C.y + 4, 74, 50, Color("2b2b33"))
-	Px.ell(img, C.x, C.y, 70, 46, Color("4a4a55"))
-	Px.ell(img, C.x, C.y, 64, 41, Color("c9a46a"))
-	Px.ell(img, C.x, C.y, 62, 39, Color("d9b47a"))
-	for i in 14:
-		var a := TAU * i / 14.0
-		Px.ell(img, C.x + cos(a) * 54, C.y + sin(a) * 34, 2, 1.2, Color("e8c88a"))
-	Px.ell(img, C.x, C.y, DOME_R + 3, DOME_R * 0.72 + 3, Color("3a3a44"))
-	Px.ell(img, C.x, C.y, DOME_R, DOME_R * 0.72, Color("55555f"))
-	Px.ell(img, C.x - 4, C.y - 4, DOME_R * 0.7, DOME_R * 0.5, Color("66666f"))
-	Px.ell(img, C.x - 8, C.y - 8, DOME_R * 0.35, DOME_R * 0.25, Color("74747d"))
-	for i in 18:
-		var a := TAU * i / 18.0
-		Px.line(img, int(C.x + cos(a) * 8), int(C.y + sin(a) * 6), int(C.x + cos(a) * (DOME_R - 2)), int(C.y + sin(a) * (DOME_R * 0.72 - 2)), Color("44444d"))
-	Px.ell(img, C.x, C.y, 5, 4, Color("e8e0d0"))   # มันหมูบนยอดโดม
+## หมูสไลซ์ 1 ชิ้น: ขอบหยัก มันแทรกเป็นริ้ว มีเงาใต้ชิ้น สุกแล้วมีรอยไหม้จากร่องเตา
+func _slice_img(v: float, shape: int) -> Image:
+	var img := Px.blank(36, 26)
+	var ramp := Tiles.ramp(_cook_color(v))
+	var fat := Color("fff3e6").lerp(Color("f0c890"), clampf(v, 0, 1)) if v < 1.5 else Color("5a4640")
+	var fat_d := fat.darkened(0.14)
+	for y in 26:
+		for x in 36:
+			var q := Vector2(x - 17.5, y - 11.5)
+			var wob := sin(x * 0.45 + shape * 2.1) * 1.3 + sin(x * 0.21 + shape) * 1.2
+			var half := 9.0 - pow(absf(q.x) / 16.5, 5.0) * 7.0 + wob * 0.35
+			if absf(q.x) > 16.0:
+				continue
+			var d := absf(q.y - wob * 0.4) - half
+			if d > 0.0:
+				if q.y > 0 and d < 2.6:
+					img.set_pixel(x, y, Color(0.10, 0.07, 0.12, 0.45))   # เงา
+				continue
+			var band := q.y - wob * 0.9
+			var c: Color = ramp.o
+			if absf(band + 3.6) < 1.5 or absf(band - 3.4) < 1.1:
+				c = fat if band < 4.0 else fat_d
+			elif band < -6.4:
+				c = ramp.l
+			elif band > 6.0:
+				c = ramp.d
+			if v >= 0.6 and posmod(x + int(q.y * 0.5), 9) < 2:
+				c = c.lerp(Color("6b3a22"), 0.55)
+			if d > -1.2:
+				c = ramp.D if q.y > 0 else ramp.d
+			img.set_pixel(x, y, c)
 	return img

@@ -167,6 +167,11 @@ func mat(t: Texture2D, ppm: float = Tiles.PPM, tint: Color = Color.WHITE, ground
 func gnd(t: Texture2D) -> ShaderMaterial:
 	return mat(t, Tiles.PPM, Color.WHITE, 1.0)
 
+## สีท้องฟ้า/พื้นหลัง — screen_fx ระบายเองตรงที่ไม่มีวัตถุ (สีพื้นหลังของ Environment ออกมาซีดกว่าที่ตั้งใน Compatibility)
+func sky(c: Color) -> void:
+	fx.set_shader_parameter("sky", c)
+	fx.set_shader_parameter("use_sky", true)
+
 ## ชุดแสงของฉาก: day · evening · night · room · room_night
 func light_rig(kind: String) -> void:
 	var rigs := {
