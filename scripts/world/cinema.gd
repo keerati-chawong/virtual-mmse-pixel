@@ -19,20 +19,19 @@ func build() -> void:
 	G.time_min = maxi(G.time_min, 18 * 60 + 50)
 	env.background_color = Color("0e0c18")
 	env.ambient_light_color = Color("d0c0e0")
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = 0.62
 	sun.light_energy = 0.0
 	cam_offset = Vector3(0, 3.6, 12.5)
 	cam_clamp = Rect2(-2.0, 0.6, 4.0, 1.0)
 	cam_y = 2.2
-	post.set_shader_parameter("focus_center", 0.5)
 
-	box(Vector3(30, 0.3, 9), Vector3(0, -0.15, 0), mat(Tex.fabric(Color("3a2440"), Color("44304a"), 4), 32), false)
+	box(Vector3(30, 0.3, 9), Vector3(0, -0.15, 0), mat(Tex.fabric(Color("3a2440"), Color("44304a"), 4)), false)
 	walk_floor(Vector2(14, 5), Vector3(0, 0, 0.4))
 	block(Vector3(14, 2, 0.2), Vector3(0, 1, 3.0))
 	block(Vector3(0.2, 2, 5), Vector3(-6.6, 1, 0.4))
 	block(Vector3(0.2, 2, 5), Vector3(6.6, 1, 0.4))
 	# ผนังผ้า + จอ
-	var wall_m := mat(Tex.fabric(Color("5a2a3a"), Color("642f40"), 6), 32)
+	var wall_m := mat(Tex.fabric(Color("5a2a3a"), Color("642f40"), 6))
 	box(Vector3(30, 9.0, 0.2), Vector3(0, 4.5, -3.4), wall_m)
 	for x in [-7.5, 7.5]:
 		box(Vector3(0.2, 9.0, 8), Vector3(x, 4.5, 0), wall_m, false)
@@ -42,7 +41,7 @@ func build() -> void:
 	screen_light = omni(Vector3(0, 2.4, -2.2), Color("cfe4ff"), 0.0, 7.0)
 	# ม่านแดงข้างจอ
 	for x in [-4.1, 4.1]:
-		box(Vector3(0.8, 4.2, 0.2), Vector3(x, 2.4, -3.15), mat(Tex.fabric(Color("b8323a"), Color("c8424a"), 3), 32), false)
+		box(Vector3(0.8, 4.2, 0.2), Vector3(x, 2.4, -3.15), mat(Tex.fabric(Color("b8323a"), Color("c8424a"), 3)), false)
 	# แถวที่นั่ง + คนดูคนอื่น (นั่งหันหลังให้กล้อง)
 	var r := RandomNumberGenerator.new()
 	r.seed = 42
@@ -50,7 +49,7 @@ func build() -> void:
 		for i in 13:
 			var x := -4.8 + i * 0.8
 			if z == MY_ROW and absf(x) < 1.3:
-				prop(Tex.cinema_seat(Color("c8424a")), Vector3(x, -0.05, z), 0.04)
+				mdl("seat", Vector3(x, 0, z), {"paint": Color("f0b63c")})   # ที่นั่งของเรา สีทอง
 				continue
 			if r.randf() < 0.35 and absf(x) > 0.5:
 				var l := {"hair": ["short", "long", "bob", "pony", "bun"][r.randi() % 5], "hair_c": r.randi() % 5, "skin": r.randi() % 4,
@@ -58,12 +57,12 @@ func build() -> void:
 				var w := npc(l, Vector3(x, -0.32, z - 0.12), "up")
 				w.collision_layer = 0
 				w.collision_mask = 0
-			prop(Tex.cinema_seat(), Vector3(x, -0.05, z), 0.04)
+			mdl("seat", Vector3(x, 0, z), {"paint": Color("c23c48")})
 		if z < MY_ROW:
 			block(Vector3(11.0, 1, 0.5), Vector3(-0.6, 0.5, z))
 	# ไฟขั้นบันไดทางเดินขวา + ไฟเพดาน
 	for z in ROWS:
-		box(Vector3(0.3, 0.04, 0.1), Vector3(5.6, 0.03, z + 0.4), flat(Color("ffd36b")), false)
+		box(Vector3(0.3, 0.04, 0.1), Vector3(5.6, 0.03, z + 0.4), flat(Color("ffd36b"), 1.0), false)
 	for x in [-5.0, 0.0, 5.0]:
 		house_lights.append(omni(Vector3(x, 3.6, 0.6), Color("ffd8a8"), 0.9, 5.0))
 	board("EXIT", Vector3(6.4, 2.6, -3.27), Vector2(0.7, 0.26), Color("2e9a62"), 12)
@@ -135,7 +134,7 @@ func on_item(id: String) -> void:
 	var td := create_tween().set_parallel(true)
 	for l in house_lights:
 		td.tween_property(l, "light_energy", 0.05, 1.2)
-	td.tween_property(env, "ambient_light_energy", 0.12, 1.2)
+	td.tween_property(env, "ambient_light_energy", 0.18, 1.2)
 	td.tween_property(screen.material_override, "albedo_color", Color(1.4, 1.4, 1.4), 1.2)
 	td.tween_property(screen_light, "light_energy", 1.4, 1.2)
 	await td.finished
@@ -154,7 +153,7 @@ func on_item(id: String) -> void:
 	var tu := create_tween().set_parallel(true)
 	for l in house_lights:
 		tu.tween_property(l, "light_energy", 0.9, 1.0)
-	tu.tween_property(env, "ambient_light_energy", 0.45, 1.0)
+	tu.tween_property(env, "ambient_light_energy", 0.62, 1.0)
 	tu.tween_property(screen_light, "light_energy", 0.0, 1.0)
 	await tu.finished
 	unlock()

@@ -17,19 +17,12 @@ func setup(args: Dictionary) -> void:
 
 func build() -> void:
 	G.time_min = maxi(G.time_min, 8 * 60)
-	env.background_color = Color("9fd3f0")
-	env.ambient_light_color = Color("eef4ff")
-	env.ambient_light_energy = 0.38
-	env.adjustment_contrast = 1.14
-	env.adjustment_saturation = 1.14
-	env.tonemap_exposure = 0.9
+	sky(Color("9fd3f0"))
 	env.glow_enabled = false
-	sun.light_energy = 0.72
-	sun.rotation_degrees = Vector3(-50, -30, 0)
+	light_rig("day")
 	cam_offset = Vector3(0, 6.2, 13.2)
 	cam_clamp = Rect2(-4.6, -0.6, 9.2, 0.8)
 	cam_y = 1.6
-	post.set_shader_parameter("focus_center", 0.58)
 
 	# ขอบเขตที่เดินได้: ลานหน้าอาคาร x −9.2..9.2 · z −1.9..1.9 (หน้าสุดเป็นถนน/ทางดิน เดินไม่ได้)
 	walk_floor(Vector2(20, 8), Vector3(0, 0, -0.4))
@@ -56,7 +49,7 @@ func build() -> void:
 
 func _trees(xs: Array, z: float, kind: int = 0) -> void:
 	for x in xs:
-		_tree(Tex.tree(kind + int(x) % 2), Vector3(x, 0, z))
+		_tree(kind + int(x) % 2, Vector3(x, 0, z))
 
 ## มุมขวาล่าง — แต่บนจอสัมผัสมุมนั้นเป็นปุ่ม "ใช้" จึงย้ายมากลางล่าง
 func _place_skip() -> void:
@@ -71,17 +64,17 @@ func _place_skip() -> void:
 ## โคมไฟริมทางเท้า (ตอนเย็นเปิดไฟ)
 func _lamps(xs: Array, z: float) -> void:
 	for x in xs:
-		var l := prop(Tex.lamp_post(false), Vector3(x, 0, z), 0.055)
-		l.set_meta("kind", "lamp")
+		var l := mdl("lamp_post", Vector3(x, 0, z))
+		l.set_meta("light", Vector3(0, 3.2, 0.3))
 		lamps.append(l)
 
 ## ถนนด้านหน้า + ขอบทางเท้า
 func _road(z0: float = 2.2) -> void:
-	box(Vector3(W, 0.07, 0.5), Vector3(0, 0.0, z0 - 0.35), mat(Tex.grass(), 32), false)   # แนวหญ้าริมทางเท้า
-	box(Vector3(W, 0.08, 2.6), Vector3(0, 0.0, z0 + 1.3), mat(Tex.asphalt(), 32), false)
+	box(Vector3(W, 0.07, 0.5), Vector3(0, 0.0, z0 - 0.35), gnd(Tex.grass()), false)   # แนวหญ้าริมทางเท้า
+	box(Vector3(W, 0.08, 2.6), Vector3(0, 0.0, z0 + 1.3), gnd(Tex.asphalt()), false)
 	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0), flat(Color("d9d4ca")), false)
 	box(Vector3(W, 0.16, 0.22), Vector3(0, 0.05, z0 + 2.7), flat(Color("d9d4ca")), false)
-	box(Vector3(W, 0.07, 3.0), Vector3(0, 0.0, z0 + 4.3), mat(Tex.paving(Color("cfc4b0")), 32), false)   # ทางเท้าฝั่งตรงข้าม
+	box(Vector3(W, 0.07, 3.0), Vector3(0, 0.0, z0 + 4.3), gnd(Tex.paving(Color("c9bca4"))), false)   # ทางเท้าฝั่งตรงข้าม
 	for i in 32:
 		box(Vector3(1.0, 0.02, 0.1), Vector3(-31 + i * 2.0, 0.05, z0 + 1.4), flat(Color("f4f1e6")), false)
 	# ทางม้าลายหน้าทางเข้า
@@ -90,27 +83,34 @@ func _road(z0: float = 2.2) -> void:
 	# รถวิ่งไปมา 2 เลน
 	_traffic(z0 + 0.65, z0 + 1.95)
 
-## กระถางต้นไม้ยาว
+## กระบะต้นไม้ยาว
 func _planter(pos: Vector3, w: float) -> void:
-	box(Vector3(w, 0.42, 0.7), pos + Vector3(0, 0.21, 0), mat(Tex.concrete(Color("d6d2c8")), 32))
-	box(Vector3(w - 0.12, 0.04, 0.58), pos + Vector3(0, 0.43, 0), flat(Color("6a4a32")), false)
-	var n := int(w / 1.1)
+	var n := maxi(1, int(w / 1.1))
+	var xs := []
 	for i in n:
-		prop(Tex.bush(), pos + Vector3(-w * 0.5 + 0.55 + i * 1.1, 0.42, 0), 0.04)
+		xs.append(Transform3D(Basis.IDENTITY, pos + Vector3((i - (n - 1) * 0.5) * 1.1, 0, 0)))
+	mdl_many("planter", xs)
+	block(Vector3(n * 1.1, 0.8, 0.7), pos + Vector3(0, 0.4, 0))
 
 
 ## รถวิ่งบนถนน: เลนหน้าไปขวา เลนหลังไปซ้าย (วนไม่รู้จบ)
 func _traffic(z_right: float, z_left: float) -> void:
-	var cars := [Tex.car(Color("3f86d6")), Tex.moto_rider(Color("e0574f"), Color("f2a33a")), Tex.pickup(), Tex.car(Color("e8e2d6")),
-		Tex.moto_rider(Color("2b2b35"), Color("4fa65e"), Color("e0574f")), Tex.car(Color("c8302e"))]
+	var cars := [["car", Color("3f86d6")], [Tex.moto_rider(Color("e0574f"), Color("f2a33a"))], ["pickup", Color("f3f1ea")], ["car", Color("f0c14a")],
+		[Tex.moto_rider(Color("2b2b35"), Color("4fa65e"), Color("e0574f"))], ["car", Color("d8453b")]]
 	for i in cars.size():
 		var right := i % 2 == 0
-		var t: Texture2D = cars[i]
-		var s := prop(t, Vector3(-30.0 + i * 11.0 + randf() * 3.0, 0.05, z_right if right else z_left), 0.042)
-		s.flip_h = not right
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var sp := randf_range(2.2, 3.2) if t.get_width() > 40 else randf_range(3.2, 4.0)
-		drift(s, Vector3(sp if right else -sp, 0, 0), -34.0, 34.0, [], 0.012)
+		var big: bool = cars[i][0] is String
+		var at := Vector3(-30.0 + i * 11.0 + randf() * 3.0, 0.05, z_right if right else z_left)
+		var n: Node3D
+		if big:
+			n = mdl(cars[i][0], at, {"paint": cars[i][1], "rot": 0.0 if right else 180.0})
+		else:
+			var s := prop(cars[i][0], at, 0.042)
+			s.flip_h = not right
+			s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n = s
+		var sp := randf_range(2.2, 3.2) if big else randf_range(3.2, 4.0)
+		drift(n, Vector3(sp if right else -sp, 0, 0), -34.0, 34.0, [], 0.012)
 
 ## ฟ้า: เมฆลอย + ฝูงนก
 func _sky_life(y: float = 9.0, z: float = -12.0) -> void:
@@ -128,45 +128,40 @@ func _sky_life(y: float = 9.0, z: float = -12.0) -> void:
 			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			drift(b, Vector3(1.4, 0, 0), -30.0, 30.0, [Tex.bird(0), Tex.bird(1)], 0.05)
 
-## ต้นไม้ที่ไหวตามลม
-func _tree(t: Texture2D, pos: Vector3, px: float = 0.06, amp: float = 1.2) -> Sprite3D:
-	var s := prop(t, pos, px)
-	sway(s, amp, randf_range(0.7, 1.1))
-	return s
-
-## ตึกเล็ก ๆ ใช้ปิดขอบฉาก (กล่อง + หน้าตึก + หลังคา)
-func _bldg(pos: Vector3, sz: Vector3, wall: Color, glass: Color, roof_c: Color = Color(0, 0, 0, 0)) -> void:
-	box(sz, pos + Vector3(0, sz.y * 0.5, 0), mat(Tex.facade(wall, glass), 32), false)
-	if roof_c.a > 0.0:
-		box(Vector3(sz.x + 0.2, 0.3, sz.z + 0.2), pos + Vector3(0, sz.y + 0.15, 0), flat(roof_c), false)
+## ต้นไม้ 3D (0 = ใหญ่ · 1 = สูง · 2 = คูนดอกเหลือง) ที่ไหวตามลม
+func _tree(kind: int, pos: Vector3, k: float = 1.0, amp: float = 0.6) -> MeshInstance3D:
+	var m := mdl(["tree_a", "tree_b", "tree_c"][posmod(kind, 3)], pos, {"scale": k, "rot": fposmod(pos.x * 71.0, 360.0)})
+	sway(m, amp, randf_range(0.7, 1.1))
+	return m
 
 
 func _hospital() -> void:
-	env.tonemap_exposure = 0.86
-	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("cfc4b0")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.paving(Color("c9bca4"))), 0.7, mat(Tex.concrete(Color("b8b2a6"))))
 	_road()
 	# ตึกหลัก + ตึกสูงด้านหลัง (ให้มีมิติ)
-	box(Vector3(7.0, 9.6, 2.0), Vector3(4.2, 4.8, -6.6), mat(Tex.facade(Color("dfe4ea"), Color("7fb0d8")), 32), false)
-	box(Vector3(18.6, 5.6, 1.8), Vector3(0, 2.8, -4.7), mat(Tex.facade(Color("eceff3"), Color("7fb0d8")), 32))
-	box(Vector3(18.8, 0.35, 2.0), Vector3(0, 5.75, -4.7), flat(Color("3f86d6")), false)
-	box(Vector3(18.6, 0.5, 0.06), Vector3(0, 0.25, -3.78), flat(Color("c9ccd1")), false)
-	quad(Tex.cross_sign(), Vector3(-6.2, 4.4, -3.77), 0, 10)
-	quad(Tex.cross_sign(), Vector3(6.2, 4.4, -3.77), 0, 10)
+	facade(Vector3(4.2, 0, -6.6), Vector3(7.0, 9.6, 2.0), Color("c9d6e4"), Color("4d86c4"))
+	facade(Vector3(0, 0, -4.7), Vector3(18.6, 5.8, 1.8), Color("dde2ea"), Color("3f86d6"), {"solid": true, "skip": [Vector3(-3.0, 3.0, 3.4), Vector3(-5.2, -3.6, 9.0), Vector3(3.6, 5.2, 9.0)]})
+	for sx in [-4.4, 4.4]:   # กากบาทโรงพยาบาล
+		box(Vector3(1.5, 1.5, 0.1), Vector3(sx, 3.6, -3.76), flat(Color("fbfbf7")), false)
+		box(Vector3(0.34, 1.1, 0.1), Vector3(sx, 3.6, -3.7), flat(Color("e0484a"), 0.25), false)
+		box(Vector3(1.1, 0.34, 0.11), Vector3(sx, 3.6, -3.7), flat(Color("e0484a"), 0.25), false)
 	# อาคารทางเข้า + หลังคากันฝนยื่นออกมา
-	box(Vector3(5.2, 3.4, 1.0), Vector3(0, 1.7, -3.4), mat(Tex.concrete(Color("e8edf2")), 32))
-	quad(Tex.glass_door(), Vector3(0, 0.76, -2.89), 0, 30)
+	box(Vector3(5.2, 3.4, 1.0), Vector3(0, 1.7, -3.4), mat(Tex.concrete(Color("e8edf2"))))
+	mdl("glass_door", Vector3(0, 0, -2.88))
 	box(Vector3(6.4, 0.22, 2.6), Vector3(0, 2.55, -1.9), flat(Color("f6f7fa")), false)
 	box(Vector3(6.4, 0.08, 0.06), Vector3(0, 2.42, -0.6), flat(Color("e0574f")), false)
 	for px in [-2.9, 2.9]:
 		box(Vector3(0.18, 2.5, 0.18), Vector3(px, 1.25, -0.78), flat(Color("dfe6ee")))
-	board("โรงพยาบาลศรีนครินทร์", Vector3(0, 3.0, -0.66), Vector2(3.2, 0.5), Color("2f6fb8"), 17)
+	board("โรงพยาบาลศรีนครินทร์", Vector3(0, 2.98, -0.66), Vector2(3.6, 0.5), Color("2f6fb8"), 18)
+	mdl("wheelchair", Vector3(2.3, 0, -1.9), {"rot": -30.0})
+	mdl("bin", Vector3(-2.2, 0, -2.3), {"paint": Color("4fa65e")})
 	# ทางลาดรถเข็น + กระถางต้นไม้
 	box(Vector3(2.0, 0.08, 1.0), Vector3(0, 0.02, -2.3), flat(Color("cfd6de")), false)
 	_planter(Vector3(-5.6, 0, -3.3), 4.4)
 	_planter(Vector3(5.6, 0, -3.3), 4.4)
 	_trees([-8.6, 8.6], -2.9)
-	prop(Tex.bench(), Vector3(-4.6, 0, -2.2), 0.045)
-	prop(Tex.bench(), Vector3(4.8, 0, -2.2), 0.045)
+	mdl("bench", Vector3(-4.6, 0, -2.3))
+	mdl("bench", Vector3(4.8, 0, -2.3))
 	_lamps([-7.3, 7.4], -2.2)
 	_hospital_outskirts()
 	# คนไข้ + พยาบาล ให้ฉากมีชีวิต
@@ -196,109 +191,81 @@ func _hospital_outskirts() -> void:
 	backdrop(Tex.skyline(), Vector3(0, 0, -16.0), 3.0, Color(0.93, 0.97, 1.0))
 	_sky_life(10.5, -12.0)
 	# ปีกอาคารซ้าย-ขวา + ตึกสูงอีกหลัง
-	box(Vector3(10.0, 7.2, 3.0), Vector3(-15.2, 3.6, -5.6), mat(Tex.facade(Color("e4e8ee"), Color("86b6da")), 32), false)
-	box(Vector3(10.2, 0.3, 3.2), Vector3(-15.2, 7.3, -5.6), flat(Color("3f86d6")), false)
-	box(Vector3(6.0, 12.0, 2.4), Vector3(-6.4, 6.0, -8.4), mat(Tex.facade(Color("d6dde6"), Color("7fb0d8")), 32), false)
-	box(Vector3(11.0, 6.0, 3.0), Vector3(15.6, 3.0, -5.6), mat(Tex.facade(Color("eef0f3"), Color("7fb0d8")), 32), false)
-	box(Vector3(11.2, 0.3, 3.2), Vector3(15.6, 6.15, -5.6), flat(Color("3f86d6")), false)
+	facade(Vector3(-15.2, 0, -5.6), Vector3(10.0, 7.2, 3.0), Color("dfe5ee"), Color("3f86d6"))
+	facade(Vector3(-6.4, 0, -8.4), Vector3(6.0, 12.0, 2.4), Color("c3d0de"), Color("4d86c4"))
+	facade(Vector3(15.6, 0, -5.6), Vector3(11.0, 6.0, 3.0), Color("dde2ea"), Color("3f86d6"), {"skip": [Vector3(11.8, 15.4, 3.4)]})
 	# ห้องฉุกเฉิน (ขวา): หลังคายื่น + รถพยาบาลจอด
 	box(Vector3(5.6, 0.22, 3.0), Vector3(13.6, 2.6, -2.6), flat(Color("f6f7fa")), false)
 	for px in [11.0, 16.2]:
 		box(Vector3(0.18, 2.6, 0.18), Vector3(px, 1.3, -1.2), flat(Color("dfe6ee")), false)
 	board("ห้องฉุกเฉิน  EMERGENCY", Vector3(13.6, 2.95, -1.12), Vector2(3.4, 0.45), Color("d8343c"), 15)
-	prop(Tex.ambulance(), Vector3(13.4, 0.02, -1.6), 0.05)
-	quad(Tex.glass_door(), Vector3(13.6, 0.76, -4.08), 0, 30)
+	mdl("ambulance", Vector3(13.4, 0.02, -1.9), {"glow": 0.6})
+	mdl("glass_door", Vector3(13.6, 0, -4.06))
 	# ลานจอดรถ (ซ้าย)
 	box(Vector3(9.0, 0.02, 0.08), Vector3(-14.6, 0.03, 0.4), flat(Color("f4f1e6")), false)
 	for i in 5:
 		box(Vector3(0.08, 0.02, 1.2), Vector3(-10.4 - i * 2.1, 0.03, -0.2), flat(Color("f4f1e6")), false)
 	var pc := [Color("3f86d6"), Color("e8e2d6"), Color("c8302e"), Color("2b2b35")]
 	for i in 4:
-		prop(Tex.car(pc[i]) if i != 2 else Tex.pickup(), Vector3(-11.45 - i * 2.1, 0.02, -0.3 - (i % 2) * 0.12), 0.037)
+		mdl("car" if i != 2 else "pickup", Vector3(-11.45 - i * 2.1, 0.02, -0.9), {"paint": pc[i], "rot": 90.0})
 	_planter(Vector3(-10.2, 0, -2.6), 1.6)
 	board("P  ที่จอดรถผู้มาติดต่อ", Vector3(-11.6, 1.3, -2.2), Vector2(2.2, 0.4), Color("2f6fb8"), 12, 1.1)
 	# ต้นไม้ + ไฟทาง ด้านนอก
 	for tx in [-18.5, -12.4, 11.0, 18.4]:
-		_tree(Tex.tree(int(absf(tx)) % 3), Vector3(tx, 0, -3.2))
+		_tree(int(absf(tx)) % 3, Vector3(tx, 0, -3.2))
 	for tx in [-14.0, 14.0]:
-		prop(Tex.lamp_post(false), Vector3(tx, 0, 1.8), 0.055)
-	for i in 4:
-		prop(Tex.flowers([Color("e86a8a"), Color("f2a33a"), Color("b68ad6"), Color("e86a8a")][i]), Vector3(-2.6 + i * 1.7, 0.42, -3.0), 0.03)
+		mdl("lamp_post", Vector3(tx, 0, 1.8))
+	for i in 6:
+		mdl("flowers", Vector3(-7.4 + i * 0.7 + (8.0 if i > 2 else 0.0), 0.04, 1.72), {"paint": [Color("ff8fb0"), Color("ffc04a"), Color("c49cf0")][i % 3]})
 
 
-func _stilt_house(x: float, z: float, wall_c: Color, roof_m: Material) -> void:
-	var post_m := mat(Tex.wood(Color("7a5236")), 32)
-	for px in [-1.6, 1.6]:
-		for pz in [-1.1, 1.1]:
-			box(Vector3(0.16, 1.4, 0.16), Vector3(x + px, 0.7, z + pz), post_m, false)
-	box(Vector3(3.6, 1.4, 2.4), Vector3(x, 0.7, z), StandardMaterial3D.new(), true).visible = false   # ใต้ถุนเดินทะลุไม่ได้
-	box(Vector3(3.6, 0.12, 2.6), Vector3(x, 1.42, z), post_m, false)
-	box(Vector3(3.4, 1.7, 2.3), Vector3(x, 2.33, z), mat(Tex.planks(wall_c), 32), false)
-	gable(Vector3(x, 3.15, z), 4.2, 3.2, 1.3, roof_m)
-	# หน้าต่าง + ประตูด้านหน้า
-	box(Vector3(0.9, 1.3, 0.06), Vector3(x + 0.8, 2.12, z + 1.17), flat(Color("6a4030")), false)
-	box(Vector3(0.8, 0.6, 0.06), Vector3(x - 0.8, 2.4, z + 1.17), flat(Color("3a5f80")), false)
-	box(Vector3(0.95, 0.08, 0.1), Vector3(x - 0.8, 2.7, z + 1.2), flat(Color("e8d2a8")), false)
-	# บันไดข้างบ้าน
-	for i in 4:
-		box(Vector3(0.7, 0.06, 0.28), Vector3(x + 2.1, 0.3 + i * 0.32, z + 1.0 - i * 0.28), post_m, false)
-	box(Vector3(0.06, 1.6, 0.06), Vector3(x + 2.45, 0.8, z + 0.6), post_m, false)
+func _stilt_house(x: float, z: float, wall_c: Color, roof_c: Color) -> void:
+	mdl("stilt_house", Vector3(x, 0, z), {"paint": roof_c, "paint2": wall_c, "solid": Vector3(3.6, 1.4, 2.4)})
 
 
 func _community() -> void:
-	env.background_color = Color("a8daf5")
-	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.grass(), 32), 0.7)
+	sky(Color("a8daf5"))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.grass()), 0.7)
 	# ทางดินหน้าหมู่บ้าน (เดินได้) + ร่องหญ้าริมทาง
-	box(Vector3(W, 0.07, 3.4), Vector3(0, 0.0, 1.6), mat(Tex.dirt(), 32), false)
-	box(Vector3(W, 0.02, 0.5), Vector3(0, 0.05, 2.75), mat(Tex.grass(), 32), false)   # หญ้ากลางทางเกวียน
+	box(Vector3(W, 0.07, 3.4), Vector3(0, 0.0, 1.6), gnd(Tex.dirt()), false)
+	box(Vector3(W, 0.02, 0.5), Vector3(0, 0.05, 2.75), gnd(Tex.grass()), false)   # หญ้ากลางทางเกวียน
 	_community_outskirts()
 	# บ้านใต้ถุนสูง 2 หลัง
-	_stilt_house(-5.4, -3.4, Color("b98352"), mat(Tex.zinc(Color("7c90a3")), 32))
-	_stilt_house(5.6, -3.6, Color("a5693f"), mat(Tex.roof(Color("b8443d")), 32))
+	_stilt_house(-5.4, -3.4, Color("dca873"), Color("9fb2c4"))
+	_stilt_house(5.6, -3.6, Color("c98f62"), Color("d0604f"))
 	# ใต้ถุนบ้าน: แคร่ไม้ + โอ่งน้ำ
-	var bamboo := mat(Tex.wood(Color("d9b36a")), 32)
-	box(Vector3(1.7, 0.08, 0.9), Vector3(-5.6, 0.5, -2.7), bamboo, false)
-	for lx in [-6.35, -4.85]:
-		for lz in [-3.05, -2.35]:
-			box(Vector3(0.07, 0.5, 0.07), Vector3(lx, 0.25, lz), bamboo, false)
-	prop(Tex.water_jar(), Vector3(-7.4, 0, -2.3), 0.04)
-	prop(Tex.water_jar(), Vector3(7.6, 0, -2.4), 0.04)
+	mdl("bamboo_bed", Vector3(-5.6, 0, -2.7))
+	for jx in [-7.6, -7.0, 8.1]:
+		mdl("water_jar", Vector3(jx, 0, -2.2 if jx != -7.0 else -2.6), {"scale": 1.0 if jx != -7.0 else 0.8})
 	# ศาลา อสม. ตรงกลาง
-	var pm := mat(Tex.wood(Color("c48d5c")), 32)
-	box(Vector3(3.2, 0.36, 2.1), Vector3(0, 0.18, -3.1), mat(Tex.concrete(Color("d6d2c8")), 32))
-	for px in [-1.4, 1.4]:
-		for pz in [-3.95, -2.25]:
-			box(Vector3(0.14, 2.0, 0.14), Vector3(px, 1.36, pz), pm, false)
-	gable(Vector3(0, 2.36, -3.1), 3.8, 2.6, 0.9, mat(Tex.roof(Color("e08a3a")), 32))
-	box(Vector3(2.4, 0.08, 0.5), Vector3(0, 0.75, -3.6), pm, false)
+	mdl("sala", Vector3(0, 0, -3.1), {"paint": Color("ee9a4a"), "solid": Vector3(3.2, 1.0, 2.1)})
 	board("ศาลา อสม. บ้านโนนทัน หมู่ 3", Vector3(0, 2.1, -2.0), Vector2(2.9, 0.42), Color("6a4030"), 15)
 	# ป้ายทางเข้าหมู่บ้าน (มีเสาจริง)
 	board("ยินดีต้อนรับ บ้านโนนทัน หมู่ 3", Vector3(-8.0, 1.5, -0.8), Vector2(2.4, 0.5), Color("2e7a4f"), 13, 1.3)
 	# เสาไฟฟ้าคอนกรีต + สายไฟ (วางริมทาง ไม่ทับบ้าน)
 	for x in [-2.7, 8.6]:
-		var p := prop(Tex.power_pole(false), Vector3(x, 0, -0.2), 0.05)
-		p.set_meta("kind", "pole")
+		var p := mdl("power_pole", Vector3(x, 0, -0.2))
+		p.set_meta("light", Vector3(0.58, 3.5, 0.3))
 		lamps.append(p)
 	for i in 3:
-		box(Vector3(11.3, 0.02, 0.02), Vector3(2.95, 4.5 - i * 0.05 + (0.0 if i != 1 else -0.04), -0.2 + (i - 1) * 0.02), flat(Color("2a2a33")), false)
-	box(Vector3(6.6, 0.02, 0.02), Vector3(-6.0, 4.48, -0.2), flat(Color("2a2a33")), false)
+		box(Vector3(11.3, 0.02, 0.02), Vector3(2.95, 4.76 - i * 0.05, -0.2 + (i - 1) * 0.02), flat(Color("2a2a33")), false)
+	box(Vector3(30.0, 0.02, 0.02), Vector3(-17.7, 4.74, -0.2), flat(Color("2a2a33")), false)
 	# ต้นไม้ กล้วย มะพร้าว ไก่
-	_trees([-2.6, 2.8], -5.0, 1)
-	sway(prop(Tex.banana(), Vector3(-8.6, 0, -3.4), 0.05), 2.0)
-	sway(prop(Tex.banana(), Vector3(3.0, 0, -2.0), 0.045), 2.0)
-	sway(prop(Tex.palm(), Vector3(8.8, 0, -1.6), 0.07), 1.4, 0.8)
+	_trees([-2.6, 2.8], -5.2, 1)
+	sway(mdl("banana", Vector3(-8.7, 0, -3.6)), 1.6)
+	sway(mdl("banana", Vector3(2.9, 0, -3.4), {"rot": 70.0, "scale": 0.9}), 1.6)
+	sway(mdl("palm", Vector3(8.9, 0, -1.9)), 1.0, 0.8)
 	for c in [[Vector3(1.4, 0, 0.3), false], [Vector3(2.0, 0, 0.9), true], [Vector3(-3.6, 0, 0.2), false], [Vector3(6.4, 0, -1.2), false], [Vector3(-7.0, 0, -1.4), true]]:
-		var ck := prop(Tex.chicken(c[1]), c[0], 0.035)
+		var ck := prop(Tex.chicken(c[1]), c[0], Walker.PX)
 		peck(ck, 1.1)
 	for bx in [-1.9, 1.9]:
-		prop(Tex.bush(), Vector3(bx, 0, -1.6), 0.045)
+		mdl("bush", Vector3(bx, 0, -1.6), {"rot": bx * 40.0})
 	# ยายนั่งรอที่แคร่
 	npc(Chars.elder(), Vector3(-5.0, 0, -1.9), "down")
 	# หมานอนใต้ถุน + เตาถ่านมีควัน
-	prop(Tex.dog(true), Vector3(4.4, 0, -2.4), 0.035)
-	box(Vector3(0.4, 0.35, 0.4), Vector3(6.9, 0.18, -2.5), flat(Color("8a5a3a")), false)
-	box(Vector3(0.3, 0.04, 0.3), Vector3(6.9, 0.37, -2.5), flat(Color("ff7a3a")), false)
-	smoke(Vector3(6.9, 0.5, -2.5), 9, Color(0.9, 0.9, 0.92, 0.4), 0.3, 0.4)
+	prop(Tex.dog(true), Vector3(4.4, 0, -2.4), Walker.PX)
+	mdl("stove", Vector3(6.9, 0, -2.4), {"glow": 1.0})
+	smoke(Vector3(6.9, 0.7, -2.4), 9, Color(0.9, 0.9, 0.92, 0.4), 0.3, 0.4)
 	# ชาวบ้านเดินไปมา
 	var farmer := {"hair": "short", "hair_c": 0, "skin": 3, "eyes": 0, "outfit": "casual", "bottom": "pants", "hat": "sun"}
 	wander(farmer, [Vector3(8.8, 0, 1.6), Vector3(-8.8, 0, 1.6)], 0.4, Vector2(1.5, 3.0))
@@ -317,31 +284,21 @@ func _community_outskirts() -> void:
 	# ทิวไม้หลังหมู่บ้าน
 	for i in 14:
 		var tx := -24.0 + i * 3.7 + randf_range(-0.6, 0.6)
-		_tree(Tex.tree(i % 3), Vector3(tx, 0, -8.0 - (i % 3) * 0.9), 0.065, 0.9)
+		_tree(i % 3, Vector3(tx, 0, -8.0 - (i % 3) * 0.9), 1.15)
 	for tx in [-11.0, -3.6, 9.4, 13.0]:
-		sway(prop(Tex.palm(), Vector3(tx, 0, -6.6), 0.07), 1.2, 0.8)
+		sway(mdl("palm", Vector3(tx, 0, -6.6), {"rot": tx * 50.0}), 0.9, 0.8)
 	# ทุ่งนาฝั่งซ้าย + คันนา + ห้างนา
-	box(Vector3(14.0, 0.04, 8.0), Vector3(-18.0, 0.0, -3.0), mat(Tex.paddy(), 32), false)
+	box(Vector3(14.0, 0.04, 8.0), Vector3(-18.0, 0.0, -3.0), gnd(Tex.paddy()), false)
 	for zz in [-6.9, -3.0, 0.9]:
-		box(Vector3(14.0, 0.12, 0.3), Vector3(-18.0, 0.04, zz), mat(Tex.grass(), 32), false)
-	var hm := mat(Tex.wood(Color("c49a5c")), 32)
-	for px in [-14.8, -13.2]:
-		for pz in [-4.6, -3.6]:
-			box(Vector3(0.1, 1.0, 0.1), Vector3(px, 0.5, pz), hm, false)
-	box(Vector3(1.9, 0.08, 1.3), Vector3(-14.0, 1.0, -4.1), hm, false)
-	gable(Vector3(-14.0, 1.9, -4.1), 2.3, 1.7, 0.7, mat(Tex.roof(Color("c9a86a")), 32))
-	for px in [-14.9, -13.1]:
-		box(Vector3(0.08, 0.9, 0.08), Vector3(px, 1.45, -3.5), hm, false)
-	# หุ่นไล่กา
-	box(Vector3(0.08, 1.4, 0.08), Vector3(-17.0, 0.7, -1.6), hm, false)
-	box(Vector3(1.0, 0.08, 0.08), Vector3(-17.0, 1.1, -1.6), hm, false)
-	box(Vector3(0.5, 0.5, 0.1), Vector3(-17.0, 0.95, -1.6), flat(Color("3f86d6")), false)
-	box(Vector3(0.7, 0.12, 0.6), Vector3(-17.0, 1.55, -1.6), flat(Color("e0b23a")), false)
+		box(Vector3(14.0, 0.12, 0.3), Vector3(-18.0, 0.04, zz), gnd(Tex.grass()), false)
+	var hm := mat(Tex.wood(Color("c49a5c")))
+	mdl("field_hut", Vector3(-14.0, 0, -4.1))
+	mdl("scarecrow", Vector3(-17.0, 0, -1.6), {"rot": 12.0})
 	# รั้วไม้ไผ่ริมทาง
 	for fx in [-11.6, -10.6, 10.6, 11.6, 12.6]:
-		prop(Tex.fence(), Vector3(fx, 0, -0.4), 0.032)
+		mdl("fence", Vector3(fx, 0, -0.4))
 	# บ้านเพื่อนบ้านฝั่งขวา + ราวตากผ้า
-	_stilt_house(15.8, -3.4, Color("b07c4a"), mat(Tex.zinc(Color("9aa8b4")), 32))
+	_stilt_house(15.8, -3.4, Color("d2a878"), Color("7fb09a"))
 	box(Vector3(0.06, 1.3, 0.06), Vector3(11.0, 0.65, -1.4), hm, false)
 	box(Vector3(0.06, 1.3, 0.06), Vector3(13.4, 0.65, -1.4), hm, false)
 	box(Vector3(2.4, 0.02, 0.02), Vector3(12.2, 1.28, -1.4), flat(Color("3a3a48")), false)
@@ -350,10 +307,10 @@ func _community_outskirts() -> void:
 		var cl := prop(Tex.cloth(cc[i]), Vector3(11.3 + i * 0.6, 0.92, -1.4), 0.035)
 		sway(cl, 6.0, 1.6)
 	for bx in [-12.4, 17.6, 19.6]:
-		sway(prop(Tex.banana(), Vector3(bx, 0, -0.8), 0.05), 2.0)
+		sway(mdl("banana", Vector3(bx, 0, -0.9), {"rot": bx * 33.0}), 1.6)
 	# พุ่มไม้ริมทางเกวียน
 	for bx in [-10.0, -4.0, 5.0, 8.0]:
-		prop(Tex.bush(), Vector3(bx, 0, 3.6), 0.045)
+		mdl("bush", Vector3(bx, 0, 3.7), {"rot": bx * 40.0})
 	# มอเตอร์ไซค์ชาวบ้านขับผ่าน
 	var m1 := prop(Tex.moto_rider(Color("e0574f"), Color("f6f7fa"), Color("e0b23a")), Vector3(-30, 0.04, 2.6), 0.042)
 	m1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -363,48 +320,51 @@ func _community_outskirts() -> void:
 	m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	drift(m2, Vector3(-2.6, 0, 0), -34.0, 34.0, [], 0.02)
 	leaves(Vector3(0, 3.0, -5.0), Vector3(8.0, 0.5, 1.0), 10)
+	# หญ้า ดอกไม้ หิน กระจายตามพื้น (เว้นบ้าน ศาลา และทางเดิน)
+	var skip := [Rect2(-7.4, -5.0, 4.6, 3.4), Rect2(3.6, -5.0, 4.8, 3.4), Rect2(-1.9, -4.4, 3.8, 3.0), Rect2(-25, -7.2, 14.2, 8.6)]
+	scatter("grass_tuft", 150, Rect2(-20, -7.5, 40, 7.2), 3, 0.8, 1.5, {"shadow": false}, skip)
+	scatter("grass_tuft", 60, Rect2(-20, 3.3, 40, 3.0), 4, 0.9, 1.6, {"shadow": false})
+	scatter("rock", 16, Rect2(-14, -6, 28, 5.6), 5, 0.4, 0.9, {}, skip)
+	for i in 3:
+		scatter("flowers", 9, Rect2(-16, -6.0, 32, 5.6), 6 + i, 0.8, 1.2, {"shadow": false, "paint": [Color("ff8fb0"), Color("ffd95a"), Color("ffffff")][i]}, skip)
+	scatter("rice_tuft", 260, Rect2(-24.6, -6.6, 13.4, 7.2), 9, 0.8, 1.2, {"shadow": false}, [Rect2(-15.6, -5.2, 3.2, 2.2)])
 
 
 func _faculty() -> void:
-	env.tonemap_exposure = 0.86
-	island(Vector2(W, 34), Vector3(0, 0, -4.0), mat(Tex.paving(Color("d2c3a8")), 32), 0.7, mat(Tex.concrete(Color("b8b2a6")), 32))
+	island(Vector2(W, 34), Vector3(0, 0, -4.0), gnd(Tex.paving(Color("d2c3a8"))), 0.7, mat(Tex.concrete(Color("b8b2a6"))))
 	_road()
-	var fm := mat(Tex.facade(Color("ebe2d2"), Color("8fb6d6")), 32)
-	box(Vector3(18.6, 5.6, 1.8), Vector3(0, 2.8, -4.7), fm)
-	box(Vector3(18.8, 0.45, 2.0), Vector3(0, 5.8, -4.7), flat(Color("8a6fc4")), false)
+	facade(Vector3(0, 0, -4.7), Vector3(18.6, 5.8, 1.8), Color("ead9bf"), Color("8a6fc4"), {"solid": true, "skip": [Vector3(-3.4, 3.4, 9.0)]})
 	# มุขทางเข้า: เสา 4 ต้น + บันได
-	box(Vector3(6.0, 6.4, 1.2), Vector3(0, 3.2, -3.9), mat(Tex.concrete(Color("f6f0e6")), 32))
-	quad(Tex.glass_door(), Vector3(0, 0.98, -3.29), 0, 30)
-	quad(Px.logo_pixel(40), Vector3(0, 4.7, -3.29), 0, 18)
+	box(Vector3(6.0, 6.4, 1.2), Vector3(0, 3.2, -3.9), mat(Tex.concrete(Color("f6f0e6"))))
+	mdl("glass_door", Vector3(0, 0.3, -3.28))
+	quad(Px.logo_pixel(40), Vector3(0, 4.35, -3.28), 0, 24)
 	box(Vector3(6.6, 0.3, 1.6), Vector3(0, 2.9, -2.6), flat(Color("8a6fc4")), false)
 	for px in [-2.8, -0.95, 0.95, 2.8]:
 		box(Vector3(0.24, 2.8, 0.24), Vector3(px, 1.4, -2.0), flat(Color("fbf8f2")), absf(px) > 2.0)
 	for i in 3:
-		box(Vector3(5.0 - i * 0.4, 0.12, 0.45), Vector3(0, 0.06 + i * 0.12, -2.0 - i * 0.4), mat(Tex.concrete(Color("dcd6cb")), 32), false)
+		box(Vector3(5.0 - i * 0.4, 0.12, 0.45), Vector3(0, 0.06 + i * 0.12, -2.0 - i * 0.4), mat(Tex.concrete(Color("dcd6cb"))), false)
 	# ป้ายหินชื่อคณะ
-	box(Vector3(3.6, 0.9, 0.5), Vector3(-5.2, 0.45, -2.6), mat(Tex.concrete(Color("4d4a55")), 32))
-	add_sign("คณะพยาบาลศาสตร์\nมหาวิทยาลัยขอนแก่น", Vector3(-5.2, 0.55, -2.32), 15, Color.WHITE, "")
+	box(Vector3(3.6, 0.9, 0.5), Vector3(-5.2, 0.45, -2.6), mat(Tex.concrete(Color("4d4a55"))))
+	add_sign("คณะพยาบาลศาสตร์\nมหาวิทยาลัยขอนแก่น", Vector3(-5.2, 0.45, -2.34), 15, Color.WHITE, "").set_meta("mid", true)
 	# เสาธง + ธงชาติ
 	box(Vector3(0.08, 5.4, 0.08), Vector3(7.4, 2.7, -2.8), flat(Color("dfe6ee")), false)
 	quad(Tex.thai_flag(), Vector3(7.95, 4.9, -2.8), 0, 24)
-	box(Vector3(0.8, 0.3, 0.8), Vector3(7.4, 0.15, -2.8), mat(Tex.concrete(Color("d6d2c8")), 32))
+	box(Vector3(0.8, 0.3, 0.8), Vector3(7.4, 0.15, -2.8), mat(Tex.concrete(Color("d6d2c8"))))
 	# ที่จอดมอเตอร์ไซค์นักศึกษา
 	for i in 4:
-		prop(Tex.motorbike([Color("e0574f"), Color("3f86d6"), Color("2b2b35"), Color("f2a33a")][i]), Vector3(3.4 + i * 0.75, 0, -2.9 + (i % 2) * 0.1), 0.035)
+		mdl("motorbike", Vector3(3.7 + i * 0.7, 0, -2.7 + (i % 2) * 0.08), {"paint": [Color("e0574f"), Color("3f86d6"), Color("4d5262"), Color("f2a33a")][i], "rot": 68.0})
 	_planter(Vector3(-5.6, 0, -3.5), 3.4)
 	_trees([-8.6, 8.8], -2.6, 2)
-	prop(Tex.bench(), Vector3(-7.6, 0, -1.6), 0.045)
+	mdl("bench", Vector3(-7.6, 0, -1.7))
 	# รอบนอก: ตึกเรียนข้าง ๆ ตึกไกล ๆ ต้นไม้ นักศึกษาเดินไปมา
 	backdrop(Tex.skyline(), Vector3(0, 0, -16.0), 3.0, Color(0.95, 0.97, 1.0))
 	_sky_life(10.0, -12.0)
-	box(Vector3(10.0, 6.8, 3.0), Vector3(-15.4, 3.4, -5.4), mat(Tex.facade(Color("e6dccb"), Color("8fb6d6")), 32), false)
-	box(Vector3(10.2, 0.35, 3.2), Vector3(-15.4, 6.95, -5.4), flat(Color("8a6fc4")), false)
-	box(Vector3(10.0, 5.2, 3.0), Vector3(15.6, 2.6, -5.4), mat(Tex.facade(Color("efe7da"), Color("8fb6d6")), 32), false)
-	box(Vector3(10.2, 0.35, 3.2), Vector3(15.6, 5.35, -5.4), flat(Color("8a6fc4")), false)
+	facade(Vector3(-15.4, 0, -5.4), Vector3(10.0, 6.8, 3.0), Color("e2d3bb"), Color("8a6fc4"))
+	facade(Vector3(15.6, 0, -5.4), Vector3(10.0, 5.4, 3.0), Color("e9dcc6"), Color("8a6fc4"))
 	for tx in [-18.2, -12.0, 11.6, 18.0]:
-		_tree(Tex.tree(2 - int(absf(tx)) % 2), Vector3(tx, 0, -2.8))
+		_tree(2 - int(absf(tx)) % 2, Vector3(tx, 0, -2.8))
 	for i in 3:
-		prop(Tex.motorbike([Color("4fa65e"), Color("e86a8a"), Color("3f86d6")][i]), Vector3(-12.0 - i * 0.75, 0, -1.2 + (i % 2) * 0.1), 0.035)
+		mdl("motorbike", Vector3(-12.0 - i * 0.75, 0, -1.2 + (i % 2) * 0.1), {"paint": [Color("4fa65e"), Color("e86a8a"), Color("3f86d6")][i], "rot": 68.0})
 	var st1 := {"hair": "long", "hair_c": 0, "skin": 1, "eyes": 0, "outfit": "student", "bottom": "skirt"}
 	var st2 := {"hair": "short", "hair_c": 1, "skin": 3, "eyes": 1, "outfit": "student", "bottom": "pants"}
 	wander(st1, [Vector3(8.6, 0, 1.2), Vector3(-0.4, 0, -1.4), Vector3(-8.6, 0, 1.4)], 0.45)
@@ -596,20 +556,12 @@ func _evening_look(animated: bool) -> void:
 	skip_btn.visible = false
 	set_quest("entrance", false)
 	if not animated:
-		sun.light_color = Color("ffb27a")
-		sun.rotation_degrees = Vector3(-20, 38, 0)
-		sun.light_energy = 0.95
-		env.background_color = Color("f2a27e")
-		env.ambient_light_color = Color("ffd2b8")
-		env.ambient_light_energy = 0.42
+		light_rig("evening")
+		sky(Color("f2a27e"))
 		G.changed.emit()
 	for l in lamps:
-		if l.get_meta("kind", "lamp") == "pole":
-			l.texture = Tex.power_pole(true)
-			omni(l.position + Vector3(0.45, 3.4, 0.3), Color("ffd08a"), 1.0, 3.5)
-		else:
-			l.texture = Tex.lamp_post(true)
-			omni(l.position + Vector3(0, 3.3, 0.3), Color("ffd08a"), 1.0, 3.5)
+		set_glow(l, 1.3)
+		omni(l.position + l.get_meta("light"), Color("ffc878"), 0.9, 4.2)
 
 
 ## เย็นนี้: เพื่อนมาชวนแบบสุ่ม (ไม่ได้มาทุกวัน) — ถ้ามา สุ่มว่าจะชวนไปไหน
@@ -721,6 +673,7 @@ func _go_event(ev: String, with_friends: bool) -> void:
 
 
 func tick(delta: float) -> void:
+	skip_btn.modulate.a = 0.0 if dlg.visible else 1.0   # ไม่โผล่หลังกล่องบทสนทนา
 	for f in friends:
 		if is_instance_valid(f):
 			if not f.follow_target(delta):

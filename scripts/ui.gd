@@ -126,14 +126,27 @@ static func head(text: String, size: int = 24, color: Color = INK) -> Label:
 	l.add_theme_font_override("font", font_head)
 	return l
 
-## หัวข้อแบบเกม — ตัวหนามีขอบเข้มและเงา
+## หัวข้อในหน้าต่าง: ตัวอักษรสีเข้ม + ขีดทองใต้ข้อความ (สระ/วรรณยุกต์ไม่จมในขอบ อ่านง่ายบนพื้นสว่าง)
+static func heading(text: String, size: int = 26) -> Label:
+	var l := head(text, size, INK)
+	var s := StyleBoxFlat.new()
+	s.draw_center = false
+	s.border_color = GOLD
+	s.border_width_bottom = 4
+	s.content_margin_bottom = 4
+	s.content_margin_right = 10
+	l.add_theme_stylebox_override("normal", s)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return l
+
+## ข้อความลอยบนฉาก — ตัวหนามีขอบเข้มและเงา (ในหน้าต่างพื้นสว่างใช้ heading())
 static func title(text: String, size: int = 36, color: Color = Color.WHITE, outline_c: Color = INK) -> Label:
 	var l := head(text, size, color)
 	l.add_theme_constant_override("outline_size", maxi(4, size / 6))
 	l.add_theme_color_override("font_outline_color", outline_c)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
-	l.add_theme_constant_override("shadow_offset_x", 3)
-	l.add_theme_constant_override("shadow_offset_y", 4)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.35))
+	l.add_theme_constant_override("shadow_offset_x", 0)
+	l.add_theme_constant_override("shadow_offset_y", 3)
 	return l
 
 static func wrap(l: Label) -> Label:
@@ -191,10 +204,10 @@ static func btn(text: String, cb: Callable = Callable(), kind: String = "", size
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			b.add_theme_font_override("font", font_body)
-			b.add_theme_stylebox_override("normal", tbox("choice", 8))
-			b.add_theme_stylebox_override("hover", tbox("choice_hover", 8))
-			b.add_theme_stylebox_override("pressed", tbox("choice_hover", 8))
-			b.add_theme_stylebox_override("disabled", tbox("choice", 8))
+			b.add_theme_stylebox_override("normal", tbox("choice", 14))
+			b.add_theme_stylebox_override("hover", tbox("choice_hover", 14))
+			b.add_theme_stylebox_override("pressed", tbox("choice_hover", 14))
+			b.add_theme_stylebox_override("disabled", tbox("choice", 14))
 			b.add_theme_color_override("font_color", DIALOG_TEXT)
 			b.add_theme_color_override("font_hover_color", BRAND)
 			b.add_theme_color_override("font_pressed_color", BRAND)
@@ -247,6 +260,10 @@ static func chip(text: String, bg: Color = BRAND_SOFT, fg: Color = BRAND, size: 
 	p.add_theme_stylebox_override("panel", box(bg, INK, 2, 8))
 	p.add_child(label(text, size, fg, true))
 	return p
+
+## บอกว่าหน้าต่างนี้บังฉากอยู่ (ซ่อนปุ่มเมนู คำใบ้ปุ่ม และรอเปิดการ์ด Achievement ทีหลัง)
+static func modal(n: Node) -> void:
+	n.add_to_group("modal")
 
 static func scroll(child: Control) -> ScrollContainer:
 	var s := ScrollContainer.new()
