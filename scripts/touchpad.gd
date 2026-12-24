@@ -11,8 +11,11 @@ const EDGE := 26.0
 const TAP_MS := 220
 const DEAD := 0.22
 
-var stick_id := -1
-var use_id := -1
+## ห้ามใช้เลขติดลบแทน "ไม่มีนิ้ว": Safari บน iPad/iPhone ให้เลขนิ้วเป็นเลขใหญ่และติดลบได้
+var stick_on := false
+var use_on := false
+var stick_id := 0
+var use_id := 0
 var _from := Vector2.ZERO    # จุดที่นิ้วแตะ (ศูนย์กลางจอยตอนลาก)
 var _at := Vector2.ZERO
 var _down_ms := 0
@@ -119,28 +122,30 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			if not (visible and usable()):
 				return
-			if use_id < 0 and _in_use(e.position):
+			if _in_use(e.position):
+				use_on = true
 				use_id = e.index
 				var s := scene()
 				if s.near_id != "":
 					s.use_near()
 				else:
 					G.say("เดินเข้าไปใกล้ของที่มีเครื่องหมายก่อน แล้วกดปุ่ม “ใช้”")
-			elif stick_id < 0 and _in_stick_zone(e.position):
+			elif _in_stick_zone(e.position):   # นิ้วใหม่แทนนิ้วเดิมได้ เผื่ออีเวนต์ยกนิ้วหาย
+				stick_on = true
 				stick_id = e.index
 				_from = e.position
 				_at = e.position
 				_down_ms = Time.get_ticks_msec()
 				_moved = false
-		elif e.index == use_id:
-			use_id = -1
-		elif e.index == stick_id:
+		elif use_on and e.index == use_id:
+			use_on = false
+		elif stick_on and e.index == stick_id:
 			# แตะสั้น ๆ ไม่ได้ลาก = แตะพื้น/สิ่งของตามปกติ
 			var tap: bool = not _moved and not e.canceled and Time.get_ticks_msec() - _down_ms < TAP_MS
 			_release_stick()
 			if tap and usable():
 				scene().tap_at(_from)
-	elif e is InputEventScreenDrag and e.index == stick_id:
+	elif e is InputEventScreenDrag and stick_on and e.index == stick_id:
 		_at = e.position
 		if _at.distance_to(_from) > Touch.css(8):
 			_moved = true
@@ -152,7 +157,7 @@ func _input(e: InputEvent) -> void:
 
 
 func vector() -> Vector2:
-	if stick_id < 0:
+	if not stick_on:
 		return Vector2.ZERO
 	var v := (_at - _from) / _u(STICK_R)
 	return v if v.length() > DEAD else Vector2.ZERO
@@ -167,13 +172,13 @@ func _apply(v: Vector2) -> void:
 
 
 func _release_stick() -> void:
-	if stick_id >= 0:
-		stick_id = -1
+	if stick_on:
+		stick_on = false
 		_apply(Vector2.ZERO)
 
 func _release_all() -> void:
 	_release_stick()
-	use_id = -1
+	use_on = false
 
 
 func _notification(what: int) -> void:
@@ -186,14 +191,14 @@ func _disc_at(t: Texture2D, c: Vector2, r: float, a: float) -> void:
 	draw_texture_rect(t, Rect2(c - Vector2(r, r), Vector2(r, r) * 2), false, Color(1, 1, 1, a))
 
 func _draw() -> void:
-	var hold := stick_id >= 0
+	var hold := stick_on
 	var c := _from if hold else stick_home()
 	_disc_at(_base, c, _u(STICK_R), 0.95 if hold else 0.6)
 	_disc_at(_knob, c + ((_at - _from).limit_length(_u(STICK_R)) if hold else Vector2.ZERO), _u(KNOB_R), 1.0 if hold else 0.75)
 	var s := scene()
 	var near := s != null and s.near_id != ""
 	var u := use_center()
-	var r := _u(USE_R) * (0.92 if use_id >= 0 else 1.0)
+	var r := _u(USE_R) * (0.92 if use_on else 1.0)
 	_disc_at(_use_on if near else _use_off, u, r, 1.0 if near else 0.55)
 	var fs := int(_u(24))
 	var txt := "ใช้"
