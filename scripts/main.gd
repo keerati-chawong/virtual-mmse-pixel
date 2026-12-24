@@ -122,6 +122,11 @@ func _ready() -> void:
 		add_child(kt)
 		kt.run.call_deferred(self)
 		return
+	if args.has("--logintest"):
+		var lt = load("res://tools/login_test.gd").new()
+		add_child(lt)
+		lt.run.call_deferred(self, args[args.find("--logintest") + 1])
+		return
 	if args.has("--touchtest"):
 		var tt = load("res://tools/touchtest.gd").new()
 		add_child(tt)

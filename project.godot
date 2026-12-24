@@ -18,6 +18,7 @@ config/icon="res://assets/logo_nursing.png"
 
 [autoload]
 
+Acc="*res://scripts/account.gd"
 G="*res://scripts/game.gd"
 S="*res://scripts/sfx.gd"
 Touch="*res://scripts/touch.gd"

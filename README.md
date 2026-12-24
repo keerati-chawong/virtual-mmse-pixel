@@ -106,6 +106,11 @@
 | `scripts/mmse/data.gd` (autoload `D`) | **เนื้อหา MMSE ทั้งหมด**: เคส 9 เคส (ง่าย/ปานกลาง/ยาก อย่างละ 3) ข้อคำถาม ตัวเลือกวิธีถาม คำตอบถูก จุดตัดแปลผล — แก้เคส/เพิ่มเคสที่ไฟล์นี้ |
 | `scripts/mmse/parts.gd` · `run.gd` (autoload `M`) | พฤติกรรมผู้ป่วย (สุ่มคำตอบตามความยาก) · สถานะรอบประเมิน |
 | `scripts/profile.gd` (autoload `Prof`) | เหรียญ ราคาเสื้อผ้า (`PRICES`) Achievement (`ACH`) วิธีได้เหรียญ (`COIN_RULES`) |
+| `scripts/account.gd` (autoload `Acc`) · `scripts/screens/login.gd` | ล็อกอินด้วยชื่อ + PIN เก็บลง Google Sheet · แยกเซฟตามผู้เล่น · ส่งความคืบหน้าและผล MMSE ขึ้นชีต |
+| `docs/login-url.txt` | **วาง URL ของ Apps Script ที่นี่** เว็บเชื่อม Google Sheet ทันทีโดยไม่ต้อง export ใหม่ |
+| `data/login_config.json` | URL สำรองสำหรับเวอร์ชันบนคอม · เปิด/ปิดเล่นโดยไม่ล็อกอิน · ความยาว PIN · ช่องที่ให้กรอกเพิ่มตอนสมัคร |
+| `server/google-sheet/` | สคริปต์ฝั่ง Google Sheet (`Code.gs`) + **วิธีติดตั้ง** (`README.md`) |
+| `tools/login_test.gd` | ทดสอบล็อกอินอัตโนมัติ: `Godot --path . -- --logintest <dir> [--login-url <url>]` |
 | `scripts/screens/achievements.gd` | หน้ารวม Achievement + การ์ดเด้งตอนปลดล็อก |
 | `assets/achievements/` | **วางรูป Achievement ที่ทีมวาด** ชื่อ `<id>.png` (ดูรายชื่อใน README ในโฟลเดอร์) |
 | `scripts/world/market.gd` | ตลาดกังไนท์ |
@@ -136,7 +141,6 @@
 - ฉากช่วงเรียนที่คณะ (ตอนนี้กดข้าม) — `scripts/world/outside.gd` ฟังก์ชัน `_work_card()`
 - รูป Achievement จริง (ตอนนี้เป็นเหรียญตราที่เกมวาดชั่วคราว) — วาง PNG ใน `assets/achievements/`
 - แหล่งได้เหรียญ/ราคาของยังเป็นร่าง ปรับได้ที่ `scripts/profile.gd`
-- ระบบล็อกอิน (ตัดออกไว้ก่อนในเดโมนี้)
 
 ## วิธีเปิด / export
 - **แก้ไขใน Godot:** เปิด Godot 4.7 → Import → เลือก `project.godot` → กด F5 (หรือดับเบิลคลิก `play.bat`)

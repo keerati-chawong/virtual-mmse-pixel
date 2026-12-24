@@ -44,7 +44,8 @@ func _ready() -> void:
 	menu.custom_minimum_size.x = 360
 	add_child(menu)
 	var start_txt := "▶ เริ่มเล่น" if G.day == 1 else "▶ เล่นต่อ (วันที่ %d)" % G.day
-	menu.add_child(UI.btn(start_txt, _start, "primary", 24))
+	var start_btn := UI.btn(start_txt, _start, "primary", 24)
+	menu.add_child(start_btn)
 	var row := UI.hbox(10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	if G.day > 1:
@@ -70,6 +71,13 @@ func _ready() -> void:
 	foot.add_theme_color_override("font_outline_color", UI.INK)
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(foot)
+	_account_bar()
+	if Acc.resuming:   # ดึงความคืบหน้าล่าสุดเสร็จแล้ววาดหน้านี้ใหม่
+		start_btn.disabled = true
+		start_btn.text = "กำลังโหลดความคืบหน้า…"
+		Acc.changed.connect(func(): G.main.go("title", {}, 0.1), CONNECT_ONE_SHOT)
+	if Acc.needs_login() and not Acc.resuming:
+		_open_login()
 
 
 ## จอเตี้ย (โทรศัพท์): ซ่อนโลโก้/ป้าย ย่อชื่อเกม ขยายปุ่มเล็กให้กดง่าย
@@ -94,3 +102,32 @@ func _set_foot() -> void:
 func _start() -> void:
 	G.start_day(false)
 	G.goto("dorm", {"mode": "morning"})
+
+
+# ---------- บัญชีผู้เล่น (ล็อกอินเก็บลง Google Sheet · scripts/account.gd) ----------
+func _account_bar() -> void:
+	var bar := UI.hbox(8)
+	bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	bar.offset_left = 16
+	bar.offset_top = 16
+	add_child(bar)
+	var who := "🎓 " + Acc.display_name()
+	if Acc.mode == "local":
+		who += " (เฉพาะเครื่องนี้)"
+	bar.add_child(UI.chip(who, Color.WHITE, UI.INK, 16))
+	if Acc.logged_in():
+		var out := UI.btn("ออกจากระบบ", Callable(), "", 14)
+		out.pressed.connect(func():
+			out.disabled = true
+			out.text = "กำลังบันทึก…"
+			await Acc.logout()
+			G.goto("title"))
+		bar.add_child(out)
+	elif not Acc.test_mode:
+		bar.add_child(UI.btn("เข้าสู่ระบบ", _open_login, "primary", 14))
+
+
+func _open_login() -> void:
+	var lp := LoginPanel.new()
+	lp.done.connect(func(): G.goto("title"))
+	add_child(lp)
