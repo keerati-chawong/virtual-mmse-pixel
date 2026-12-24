@@ -52,7 +52,7 @@ var resuming := false   # กำลังดึงความคืบหน้
 func _ready() -> void:
 	_load_config()
 	var args := OS.get_cmdline_user_args()
-	for a in ["--check", "--shots", "--mmse", "--keytest", "--preview"]:
+	for a in ["--check", "--shots", "--mmse", "--keytest", "--preview", "--touchtest"]:
 		if args.has(a):
 			test_mode = true
 	# ทดสอบกับเซิร์ฟเวอร์จำลอง: -- --login-url http://127.0.0.1:8765/exec

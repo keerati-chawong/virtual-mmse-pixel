@@ -72,6 +72,9 @@ func _ready() -> void:
 	hint.offset_left = 18
 	hint.offset_top = -34
 	add_child(hint)
+	# จอสัมผัสใช้มุมซ้ายล่างเป็นจอย → ซ่อนคำใบ้คีย์บอร์ด
+	hint.visible = not Touch.active
+	Touch.changed.connect(func(): hint.visible = not Touch.active)
 	G.changed.connect(refresh)
 	Prof.coins_changed.connect(refresh)
 	refresh()

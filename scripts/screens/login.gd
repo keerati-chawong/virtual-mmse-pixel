@@ -26,16 +26,12 @@ func _ready() -> void:
 	back.color = Color(0.08, 0.1, 0.2, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
-	var cc := CenterContainer.new()
-	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var cc := FitCenter.new()
 	add_child(cc)
-	if DisplayServer.is_touchscreen_available():   # คีย์บอร์ดบนจอกินครึ่งล่าง → วางหน้าต่างชิดขอบบน
-		cc.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-		cc.offset_top = 8
 	var p := UI.frame("panel", 22)
 	p.custom_minimum_size.x = 560
 	cc.add_child(p)
-	var v := UI.vbox(8 if DisplayServer.is_touchscreen_available() else 12)   # จอมือถือเตี้ย → ชิดกว่า
+	var v := UI.vbox(8 if Touch.short() else 12)   # จอมือถือเตี้ย → ชิดกว่า
 	p.add_child(v)
 	v.add_child(UI.title("🔒 เข้าสู่ระบบ", 30, UI.GOLD))
 

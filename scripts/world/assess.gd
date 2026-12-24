@@ -912,6 +912,6 @@ func _result(interp: Dictionary) -> void:
 			t += "\n[color=#2f6fb8]→ %s[/color]" % f.better
 		body.add_child(UI.rich(t, 15))
 	var sc := UI.scroll(body)
-	sc.custom_minimum_size = Vector2(800, 360)
+	sc.custom_minimum_size = Vector2(800, Touch.list_h(360, 270))
 	v.add_child(sc)
 	await popup("📊 ผลการประเมิน MMSE — %s" % M.scn().name, v, ["กลับไปทำงานต่อจนเลิกงาน ▶"], 840)
