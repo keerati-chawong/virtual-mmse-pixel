@@ -1,0 +1,23 @@
+{
+ "name": "Virtual MMSE — วันหนึ่งของนักศึกษาพยาบาล",
+ "short_name": "Virtual MMSE",
+ "lang": "th",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#1d2236",
+ "theme_color": "#1d2236",
+ "icons": [
+  {
+   "src": "index.apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "index.icon.png",
+   "sizes": "594x610",
+   "type": "image/png"
+  }
+ ]
+}
